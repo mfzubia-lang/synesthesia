@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: lyrics
+    description: Live synced lyrics (Musixmatch) operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /lyrics:
+    get:
+      operationId: getLyrics
+      tags: [lyrics]
+      summary: Get live synced lyrics + mood
+      description: >
+        Resolves a track and fetches its synced lyrics from Musixmatch in real time
+        (word-level RichSync when available, otherwise line-level subtitle), plus mood.
+        Nothing is persisted server-side.
+      parameters:
+        - name: track
+          in: query
+          required: true
+          description: Track title to search for
+          schema:
+            type: string
+        - name: artist
+          in: query
+          required: false
+          description: Artist name to disambiguate the track
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Lyrics payload (may be empty if nothing is available for this key/track)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricsResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +64,81 @@ components:
           type: string
       required:
         - status
-
+    LyricsWord:
+      type: object
+      description: A single word with its start time relative to the audio.
+      properties:
+        time:
+          type: number
+          description: Start time in seconds
+        text:
+          type: string
+      required:
+        - time
+        - text
+    LyricsLine:
+      type: object
+      description: A lyric line with its start time; words present only for RichSync.
+      properties:
+        time:
+          type: number
+          description: Line start time in seconds
+        text:
+          type: string
+        words:
+          type: array
+          items:
+            $ref: "#/components/schemas/LyricsWord"
+      required:
+        - time
+        - text
+    MoodTag:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: number
+      required:
+        - label
+    TrackInfo:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        artist:
+          type: string
+        hasRichsync:
+          type: boolean
+        hasSubtitles:
+          type: boolean
+      required:
+        - id
+        - name
+        - artist
+        - hasRichsync
+        - hasSubtitles
+    LyricsResponse:
+      type: object
+      properties:
+        track:
+          $ref: "#/components/schemas/TrackInfo"
+        source:
+          type: string
+          description: Where the timed lines came from
+          enum: [richsync, subtitle, none]
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/LyricsLine"
+        mood:
+          type: array
+          items:
+            $ref: "#/components/schemas/MoodTag"
+      required:
+        - source
+        - lines
+        - mood
