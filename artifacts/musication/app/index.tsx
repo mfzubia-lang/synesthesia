@@ -257,15 +257,32 @@ export default function Index() {
       ? lines[activeLineIndex + 1]?.text ?? null
       : lines[0]?.text ?? null; // before the first lyric, show line 1 as a hint
 
-  // Word mode: fire a light impact each time the active word (or line) advances.
+  // Word mode: fire a light impact each time the active word advances. For
+  // line-level (subtitle) tracks there's no real per-word index, so use the
+  // estimated word progress within the active line (the same estimate that drives
+  // the highlight) — otherwise word-mode haptics would only buzz once per line.
+  const sungWordCount = isWordLevel
+    ? 0
+    : currentWords.reduce((n, w) => n + (w.sung ? 1 : 0), 0);
   useEffect(() => {
     if (!playing || hapticMode !== "word") return;
-    const marker = isWordLevel ? activeWordIndex : activeLineIndex;
+    const marker = isWordLevel
+      ? activeWordIndex
+      : activeLineIndex >= 0
+        ? activeLineIndex * 1000 + sungWordCount
+        : -1;
     if (marker >= 0 && marker !== lastHapticRef.current) {
       lastHapticRef.current = marker;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     }
-  }, [activeWordIndex, activeLineIndex, isWordLevel, playing, hapticMode]);
+  }, [
+    activeWordIndex,
+    activeLineIndex,
+    sungWordCount,
+    isWordLevel,
+    playing,
+    hapticMode,
+  ]);
 
   // Beat grid (Cyanite BPM). The galactic core flares whenever a song plays so
   // the rhythm is always seen; the haptic fires only in beat mode. beatOffset
