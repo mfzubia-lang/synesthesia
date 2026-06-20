@@ -1,3 +1,4 @@
+import "./load-env"; // must be first: populates process.env from a local .env (dev)
 import app from "./app";
 import { logger } from "./lib/logger";
 
