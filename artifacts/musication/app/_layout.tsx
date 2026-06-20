@@ -17,10 +17,16 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
-// Point the generated API client at the api-server. Configure the public URL via
-// EXPO_PUBLIC_API_URL (e.g. the ngrok tunnel for the api-server). Falls back to null
-// (relative paths) when unset.
-setBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? null);
+// Point the generated API client at the api-server's public origin.
+// Priority: explicit EXPO_PUBLIC_API_URL → else derive from EXPO_PUBLIC_DOMAIN
+// (Replit's native tunnel, set to REPLIT_DEV_DOMAIN by the dev script — the
+// api-server is reachable at https://<domain>/api, no ngrok needed) → else null.
+const apiBaseUrl =
+  process.env.EXPO_PUBLIC_API_URL ??
+  (process.env.EXPO_PUBLIC_DOMAIN
+    ? `https://${process.env.EXPO_PUBLIC_DOMAIN}`
+    : null);
+setBaseUrl(apiBaseUrl);
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
