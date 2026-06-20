@@ -244,7 +244,11 @@ export default function Index() {
     const toks = line.text.split(/\s+/).filter(Boolean);
     const start = line.time;
     const end = lines[activeLineIndex + 1]?.time ?? start + 4;
-    const span = Math.max(0.5, end - start);
+    const rawSpan = Math.max(0.5, end - start);
+    // Cap the active singing window to a natural pace (~0.42s/word) so words don't
+    // crawl across an instrumental gap before the next line; they finish on time
+    // and hold, instead of lagging behind the voice.
+    const span = Math.min(rawSpan, Math.max(1.2, toks.length * 0.42));
     return toks.map((t, i) => ({
       text: t,
       sung: start + (i / toks.length) * span <= lyricClock,
