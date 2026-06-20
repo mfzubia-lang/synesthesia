@@ -18,8 +18,8 @@ that don't depend on hearing:
 
 | Layer | What you experience | Powered by |
 |---|---|---|
-| **Lyrics** | Each word lights up the instant it's sung (karaoke, word-level) | **Musixmatch** RichSync, live at runtime |
-| **Color** | The background hue shifts with the song's mood and *evolves* section by section (intro → drop → outro) | **Cyanite** audio analysis (mood, valence, arousal) |
+| **Lyrics** | Each word lights up as it's sung — word-level when Musixmatch has it, line-level otherwise | **Musixmatch** RichSync / Subtitle, live at runtime |
+| **Color** | The background hue shifts with the song's mood and *evolves* section by section (intro → drop → outro) | **Cyanite** audio analysis (mood, valence, arousal), precomputed offline |
 | **Touch** | The phone taps on every beat — a firmer hit on each downbeat | `expo-haptics` on the BPM grid |
 
 All three are driven by a **single source of truth: the audio player's clock**, so
@@ -29,14 +29,14 @@ they stay in sync to the millisecond.
 
 ## See it
 
-The demo ships with three royalty-free / Creative Commons tracks chosen to feel
-distinct under each layer:
+The demo ships with three **Creative Commons (CC BY 4.0)** tracks by Josh Woodward,
+chosen to feel distinct under each layer:
 
 | Song | Artist | Feel | Mood color |
 |---|---|---|---|
-| On & On | Cartoon (NCS) | euphoric, fast (174 BPM) | warm, bright |
-| Shop Vac | Jonathan Coulton | upbeat-with-a-dark-edge (75 BPM) | shifting |
-| I'm Your Moon | Jonathan Coulton | tender, sad (120 BPM) | deep blue |
+| Crazy Glue | Josh Woodward (CC BY) | tender, warm (133 BPM) | bright, warm |
+| Already There | Josh Woodward (CC BY) | reflective, mellow (132 BPM) | cool blue |
+| Swansong | Josh Woodward (CC BY) | bright, driving (170 BPM) | warm, lively |
 
 ▶️ **Demo video:** _(link — see [`artifacts/musication/PITCH.md`](artifacts/musication/PITCH.md) for the 90s script)_
 
@@ -44,18 +44,23 @@ distinct under each layer:
 
 ## How the APIs are used (and used *well*)
 
-- **Musixmatch — live, in real time.** Lyrics and their word-level timings are
-  fetched at runtime through our API server (`GET /api/lyrics?track=&artist=`) and
-  rendered as the song plays. We **never persist** Musixmatch content — only show
-  it live, in compliance with the API terms. This *is* the "real-time, meaningful
-  API usage" the rubric asks for, not a decorative call.
-- **Cyanite — the emotion engine.** Each song is analyzed (mood across 13 tags,
-  valence, arousal, BPM, and time **segments**). From that we build *our own*
-  derived style data — a color timeline — which we are free to cache. The
-  background interpolates between segment palettes as the song plays.
+- **Musixmatch — live, in real time.** Lyrics and their timings are fetched at
+  runtime through our API server (`GET /api/lyrics?track=&artist=`) and rendered as
+  the song plays — **word-level RichSync** when Musixmatch has it, falling back to
+  **line-level Subtitle** (we estimate the word flow so the highlight still moves
+  through the line). We **never persist** Musixmatch content — only show it live, in
+  compliance with the API terms. This *is* the "real-time, meaningful API usage" the
+  rubric asks for, not a decorative call. *Search any mainstream track in the live
+  demo to see word-level RichSync; the bundled Creative-Commons tracks are line-level.*
+- **Cyanite — the emotion engine.** Each song is analyzed **ahead of time, offline**
+  (mood across 13 tags, valence, arousal, BPM, and time **segments**). From that we
+  build *our own* derived style data — a color timeline — which we are free to cache.
+  The background interpolates between segment palettes as the song plays.
 
 The only thing we precompute and store is **our own style map** (color per
 timestamp). It contains no Musixmatch lyrics.
+
+Full asset licensing (CC BY 4.0 music, API content terms) is in [`CREDITS.md`](CREDITS.md).
 
 ---
 
@@ -108,8 +113,8 @@ proxy topology) is in [`artifacts/musication/CORRER_EN_IPHONE.md`](artifacts/mus
 **In the app:** pick a song → ▶ Play. Toggle haptics with 🥁/✍️/🔇. The ⚙️ button
 opens a live sync-calibration panel (developer tuning).
 
-Required secrets (set as env / Replit Secrets, never committed): `MUSIXMATCH_API_KEY`,
-`CYANITE_API_TOKEN`.
+Required secrets (set as Replit Secrets, **never committed**): `MUSIXMATCH_PRO_API_KEY`
+(or `MUSIXMATCH_API_KEY`) and `CYANITE_ACCESS_TOKEN`.
 
 ---
 

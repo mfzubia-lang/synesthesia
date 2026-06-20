@@ -1,5 +1,6 @@
 import { useGetLyrics } from "@workspace/api-client-react";
 import type { LyricsLine } from "@workspace/api-client-react";
+import { BlurView } from "expo-blur";
 import {
   setAudioModeAsync,
   useAudioPlayer,
@@ -10,59 +11,78 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import Animated, {
-  useAnimatedStyle,
+import {
+  cancelAnimation,
+  useSharedValue,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { moodToColors, paletteAt, type MoodScores } from "@/constants/moodColors";
+import { GalaxyBackground } from "@/components/GalaxyBackground";
+import { IconButton } from "@/components/IconButton";
+import { ParticleLine, type WordPiece } from "@/components/ParticleLine";
+import {
+  moodGradient,
+  moodToColors,
+  paletteAt,
+  type MoodScores,
+} from "@/constants/moodColors";
 import { SONG_SEGMENTS } from "@/constants/songSegments";
+import {
+  duration,
+  font,
+  ink,
+  monoFont,
+  radius,
+  shadow,
+  spacing,
+} from "@/constants/theme";
 
-// Demo library — royalty-free (NCS / Creative Commons) tracks that Musixmatch
-// has synced lyrics for. `mood`/`valence`/`bpm` are cached Cyanite audio-analysis
-// (our derived style data). `audio` is the bundled MP3 driving real playback;
-// the lyrics clock follows the player's currentTime.
+// Demo library — all tracks by Josh Woodward, licensed Creative Commons
+// Attribution 4.0 (CC BY 4.0): free for commercial use with credit (see CREDITS.md).
+// Musixmatch has synced lyrics for each. `mood`/`valence`/`arousal`/`bpm` are
+// Cyanite audio analysis (our derived style data, precomputed offline). `audio` is
+// the bundled MP3 driving real playback; the lyrics clock follows currentTime.
 const SONGS = [
   {
-    title: "On & On",
-    artist: "Cartoon",
-    label: "🚀 On & On",
-    audio: require("../assets/audio/on-and-on.mp3"),
-    mood: { happy: 0.6, uplifting: 0.6, energetic: 0.42, chilled: 0.39, romantic: 0.32, sexy: 0.32 } as MoodScores,
-    valence: 0.654,
-    arousal: 0.169,
-    bpm: 174,
-    beatOffset: 0, // seconds; shift the beat grid to the first downbeat
+    title: "Crazy Glue",
+    artist: "Josh Woodward",
+    label: "Crazy Glue",
+    audio: require("../assets/audio/crazy-glue.mp3"),
+    mood: { chilled: 0.889, romantic: 0.834, happy: 0.736 } as MoodScores,
+    valence: 0.833,
+    arousal: -0.067,
+    bpm: 133,
+    beatOffset: 0.1, // track opens on the downbeat (no measurable leading silence)
     lyricOffset: 0, // seconds; +advance lyrics earlier if they highlight late
   },
   {
-    title: "Shop Vac",
-    artist: "Jonathan Coulton",
-    label: "✍️ Shop Vac",
-    audio: require("../assets/audio/shop-vac.mp3"),
-    mood: { romantic: 0.51, chilled: 0.36, happy: 0.36, uplifting: 0.34, sad: 0.28 } as MoodScores,
-    valence: 0.135,
-    arousal: 0.19,
-    bpm: 75,
-    beatOffset: 0,
+    title: "Already There",
+    artist: "Josh Woodward",
+    label: "Already There",
+    audio: require("../assets/audio/already-there.mp3"),
+    mood: { chilled: 0.685, romantic: 0.586, happy: 0.438, sad: 0.309, calm: 0.236, uplifting: 0.138 } as MoodScores,
+    valence: 0.278,
+    arousal: -0.179,
+    bpm: 132,
+    beatOffset: 0.21, // measured leading silence
     lyricOffset: 0,
   },
   {
-    title: "I'm Your Moon",
-    artist: "Jonathan Coulton",
-    label: "🌙 I'm Your Moon",
-    audio: require("../assets/audio/im-your-moon.mp3"),
-    mood: { sad: 0.65, romantic: 0.63, chilled: 0.39, happy: 0.28, uplifting: 0.12 } as MoodScores,
-    valence: -0.196,
-    arousal: -0.135,
-    bpm: 120,
-    beatOffset: 0,
+    title: "Swansong",
+    artist: "Josh Woodward",
+    label: "Swansong",
+    audio: require("../assets/audio/swansong.mp3"),
+    mood: { happy: 0.708, chilled: 0.62, romantic: 0.462, sad: 0.337, uplifting: 0.287, energetic: 0.184 } as MoodScores,
+    valence: 0.399,
+    arousal: 0.126,
+    bpm: 170,
+    beatOffset: 1.05, // measured leading silence (~1s intro)
     lyricOffset: 0,
   },
 ] as const;
@@ -74,7 +94,11 @@ const BEAT_TICK_MS = 25; // finer poll so fast tempos (174 BPM ≈ 345ms/beat) s
 // or off. "beat" is the default — it's the most "feel the music" experience.
 type HapticMode = "beat" | "word" | "off";
 const HAPTIC_NEXT: Record<HapticMode, HapticMode> = { beat: "word", word: "off", off: "beat" };
-const HAPTIC_ICON: Record<HapticMode, string> = { beat: "🥁", word: "✍️", off: "🔇" };
+const HAPTIC_ICON: Record<HapticMode, React.ComponentProps<typeof IconButton>["icon"]> = {
+  beat: "pulse",
+  word: "text",
+  off: "volume-mute",
+};
 
 type FlatWord = { time: number; text: string; lineIndex: number };
 
@@ -118,6 +142,12 @@ export default function Index() {
   const lastHapticRef = useRef(-1);
   const lastBeatRef = useRef(-1);
 
+  // Visible-beat driver: animated 0 -> peak -> 0 on each beat (downbeat = bigger
+  // peak). The galactic core reads this and flares. Written by the beat loop.
+  const pulse = useSharedValue(0);
+  // Incremented on every downbeat — the galaxy fires a shooting star.
+  const downbeat = useSharedValue(0);
+
   // Let audio play even with the iOS ring/silent switch on, so the demo sounds.
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
@@ -141,19 +171,19 @@ export default function Index() {
     [stops, elapsed, song],
   );
 
-  // Smoothly track the live color (fades song-change jumps and segment steps).
-  const bgStyle = useAnimatedStyle(() => ({
-    backgroundColor: withTiming(colors.bg, { duration: 400 }),
-  }));
+  // The galaxy's deep-space base — three gradient stops derived from the live
+  // mood palette, so the nebula is "born" in the song's color.
+  const gradient = useMemo(() => moodGradient(colors), [colors]);
 
   // Reset the lyrics clock when the song (and audio source) changes.
   useEffect(() => {
     setElapsed(0);
     lastHapticRef.current = -1;
     lastBeatRef.current = -1;
+    pulse.value = 0;
     setLyricOffset(song.lyricOffset);
     setBeatOffset(song.beatOffset);
-  }, [song]);
+  }, [song, pulse]);
 
   // Lyrics clock = audio clock shifted by the lyric offset. Positive offset makes
   // words highlight earlier (use it when Musixmatch timings lag the bundled MP3).
@@ -196,6 +226,37 @@ export default function Index() {
     return idx;
   }, [isWordLevel, activeWordIndex, flatWords, lines, lyricClock]);
 
+  // The active line, split into words with their sung state — fed to ParticleLine.
+  const currentWords: WordPiece[] = useMemo(() => {
+    if (activeLineIndex < 0 || !lines[activeLineIndex]) return [];
+    const line = lines[activeLineIndex];
+    if (isWordLevel && line.words?.length) {
+      return line.words.map((w) => {
+        const gi = flatWords.findIndex(
+          (fw) => fw.lineIndex === activeLineIndex && fw.time === w.time && fw.text === w.text,
+        );
+        return { text: w.text, sung: gi >= 0 && gi <= activeWordIndex };
+      });
+    }
+    // Line-level (subtitle, e.g. Crazy Glue): Musixmatch gives no per-word
+    // timing, so estimate it — spread the words evenly across the line's on-screen
+    // duration so the highlight still flows word by word (approximate, not ms-exact).
+    const toks = line.text.split(/\s+/).filter(Boolean);
+    const start = line.time;
+    const end = lines[activeLineIndex + 1]?.time ?? start + 4;
+    const span = Math.max(0.5, end - start);
+    return toks.map((t, i) => ({
+      text: t,
+      sung: start + (i / toks.length) * span <= lyricClock,
+    }));
+  }, [activeLineIndex, activeWordIndex, isWordLevel, lines, flatWords, lyricClock]);
+
+  const prevText = activeLineIndex > 0 ? lines[activeLineIndex - 1]?.text : null;
+  const nextText =
+    activeLineIndex >= 0
+      ? lines[activeLineIndex + 1]?.text ?? null
+      : lines[0]?.text ?? null; // before the first lyric, show line 1 as a hint
+
   // Word mode: fire a light impact each time the active word (or line) advances.
   useEffect(() => {
     if (!playing || hapticMode !== "word") return;
@@ -206,11 +267,12 @@ export default function Index() {
     }
   }, [activeWordIndex, activeLineIndex, isWordLevel, playing, hapticMode]);
 
-  // Beat mode: pulse on the song's BPM grid (Cyanite), a stronger hit on each
-  // downbeat (every 4th beat, assuming 4/4). beatOffset shifts the grid to line
-  // up with the first downbeat; tune per song if the pulse feels off.
+  // Beat grid (Cyanite BPM). The galactic core flares whenever a song plays so
+  // the rhythm is always seen; the haptic fires only in beat mode. beatOffset
+  // shifts the grid to the first downbeat; a stronger hit lands on each downbeat
+  // (every 4th beat, assuming 4/4).
   useEffect(() => {
-    if (!playing || hapticMode !== "beat") return;
+    if (!playing) return;
     const beatSec = 60 / song.bpm;
     const id = setInterval(() => {
       const t = player.currentTime - beatOffset;
@@ -218,24 +280,27 @@ export default function Index() {
       const beat = Math.floor(t / beatSec);
       if (beat !== lastBeatRef.current) {
         lastBeatRef.current = beat;
-        const downbeat = beat % 4 === 0;
-        Haptics.impactAsync(
-          downbeat
-            ? Haptics.ImpactFeedbackStyle.Medium
-            : Haptics.ImpactFeedbackStyle.Light,
-        ).catch(() => {});
+
+        // Flare the galactic core — fast rise, decay over most of the beat.
+        const isDown = beat % 4 === 0;
+        cancelAnimation(pulse);
+        pulse.value = withSequence(
+          withTiming(isDown ? 1 : 0.5, { duration: duration.beat }),
+          withTiming(0, { duration: Math.max(140, beatSec * 1000 * 0.6) }),
+        );
+        if (isDown) downbeat.value = downbeat.value + 1; // fire a shooting star
+
+        if (hapticMode === "beat") {
+          Haptics.impactAsync(
+            isDown
+              ? Haptics.ImpactFeedbackStyle.Medium
+              : Haptics.ImpactFeedbackStyle.Light,
+          ).catch(() => {});
+        }
       }
     }, BEAT_TICK_MS);
     return () => clearInterval(id);
-  }, [playing, hapticMode, song, player, beatOffset]);
-
-  // Auto-scroll the active line into view.
-  const scrollRef = useRef<ScrollView>(null);
-  const lineYs = useRef<Record<number, number>>({});
-  useEffect(() => {
-    const y = lineYs.current[activeLineIndex];
-    if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 160), animated: true });
-  }, [activeLineIndex]);
+  }, [playing, hapticMode, song, player, beatOffset, pulse]);
 
   function togglePlay() {
     if (playing) player.pause();
@@ -247,260 +312,266 @@ export default function Index() {
     setElapsed(0);
     lastHapticRef.current = -1;
     lastBeatRef.current = -1;
+    pulse.value = withTiming(0, { duration: 120 });
   }
 
+  const topMood = Object.entries(song.mood).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0];
+
   return (
-    <Animated.View style={[styles.container, { paddingTop: insets.top + 8 }, bgStyle]}>
-      <Text style={styles.appTitle}>🎵 Musication</Text>
+    <View style={styles.root}>
+      {/* The galaxy: nebula born in the mood color, spinning starfield, a core
+          that flares on the beat. */}
+      <GalaxyBackground gradient={gradient} accent={colors.accent} pulse={pulse} downbeat={downbeat} />
 
-      {/* Song selector */}
-      <View style={styles.songRow}>
-        {SONGS.map((s) => (
-          <Pressable
-            key={s.title}
-            onPress={() => setSong(s)}
-            style={[styles.songChip, s.title === song.title && styles.songChipActive]}
-          >
-            <Text
-              style={[
-                styles.songChipText,
-                s.title === song.title && styles.songChipTextActive,
-              ]}
-              numberOfLines={1}
-            >
-              {s.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <View style={[styles.container, { paddingTop: insets.top + spacing[2] }]}>
+        <Text style={styles.appTitle}>Musication</Text>
 
-      {/* Mood (Cyanite) + sync source badges */}
-      <View style={styles.badgeRow}>
-        <Text style={[styles.moodBadge, { color: colors.accent, borderColor: colors.accent }]}>
-          {Object.entries(song.mood).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0]} · {song.bpm} BPM
-        </Text>
-        {data && (
-          <Text style={styles.badge}>
-            {data.source === "richsync"
-              ? "● palabra-por-palabra"
-              : data.source === "subtitle"
-                ? "● línea-por-línea"
-                : "○ sin sync"}
-          </Text>
-        )}
-      </View>
-
-      {/* Lyrics area */}
-      <View style={styles.lyricsBox}>
-        {isLoading && (
-          <View style={styles.center}>
-            <ActivityIndicator color="#a78bfa" />
-            <Text style={styles.dim}>Trayendo la letra en vivo…</Text>
-          </View>
-        )}
-        {isError && (
-          <View style={styles.center}>
-            <Text style={styles.errTitle}>No se pudo traer la letra</Text>
-            <Text style={styles.dim}>{String((error as Error)?.message ?? error)}</Text>
-            <Text style={styles.hint}>
-              ¿Está seteado EXPO_PUBLIC_API_URL y el api-server público?
-            </Text>
-          </View>
-        )}
-        {!isLoading && !isError && lines.length === 0 && (
-          <View style={styles.center}>
-            <Text style={styles.dim}>Esta canción no tiene letra sincronizada.</Text>
-          </View>
-        )}
-        {!isLoading && !isError && lines.length > 0 && (
-          <ScrollView ref={scrollRef} contentContainerStyle={styles.lyricsContent}>
-            {lines.map((line, li) => {
-              const isActiveLine = li === activeLineIndex;
-              const isPast = li < activeLineIndex;
-              return (
-                <View
-                  key={li}
-                  onLayout={(e) => (lineYs.current[li] = e.nativeEvent.layout.y)}
-                  style={styles.lineWrap}
+        {/* Song selector */}
+        <View style={styles.songRow}>
+          {SONGS.map((s) => {
+            const selected = s.title === song.title;
+            return (
+              <Pressable
+                key={s.title}
+                onPress={() => setSong(s)}
+                style={({ pressed }) => [
+                  styles.songChip,
+                  selected && { backgroundColor: "rgba(255,255,255,0.16)", borderColor: colors.accent },
+                  { transform: [{ scale: pressed ? 0.97 : 1 }] },
+                ]}
+              >
+                <Text
+                  style={[styles.songChipText, selected && { color: "#fff", fontFamily: font.bold }]}
+                  numberOfLines={1}
                 >
-                  {isWordLevel && isActiveLine ? (
-                    <Text style={styles.lineActive}>
-                      {(line.words ?? []).map((w, wi) => {
-                        // global index of this word
-                        const gi = flatWords.findIndex(
-                          (fw) => fw.lineIndex === li && fw.time === w.time && fw.text === w.text,
-                        );
-                        const sung = gi >= 0 && gi <= activeWordIndex;
-                        return (
-                          <Text
-                            key={wi}
-                            style={sung ? [styles.wordSung, { color: colors.accent }] : styles.wordPending}
-                          >
-                            {w.text}{" "}
-                          </Text>
-                        );
-                      })}
-                    </Text>
-                  ) : (
-                    <Text
-                      style={[
-                        styles.line,
-                        isActiveLine && styles.lineActive,
-                        isPast && styles.linePast,
-                      ]}
-                    >
-                      {line.text}
-                    </Text>
-                  )}
-                </View>
-              );
-            })}
-            <View style={{ height: 240 }} />
-          </ScrollView>
-        )}
-      </View>
-
-      {/* Sync calibration panel (Day 5) — nudge offsets live, then bake the
-          values into SONGS. Hidden unless the ⚙️ toggle is on. */}
-      {calibrate && (
-        <View style={styles.calib}>
-          <View style={styles.calibRow}>
-            <Text style={styles.calibLabel}>Letra</Text>
-            <Pressable onPress={() => setLyricOffset((v) => Math.round((v - 0.1) * 100) / 100)} style={styles.calibBtn}>
-              <Text style={styles.calibBtnText}>−</Text>
-            </Pressable>
-            <Text style={styles.calibVal}>{lyricOffset >= 0 ? "+" : ""}{lyricOffset.toFixed(2)}s</Text>
-            <Pressable onPress={() => setLyricOffset((v) => Math.round((v + 0.1) * 100) / 100)} style={styles.calibBtn}>
-              <Text style={styles.calibBtnText}>+</Text>
-            </Pressable>
-          </View>
-          <View style={styles.calibRow}>
-            <Text style={styles.calibLabel}>Beat</Text>
-            <Pressable onPress={() => setBeatOffset((v) => Math.round((v - 0.02) * 100) / 100)} style={styles.calibBtn}>
-              <Text style={styles.calibBtnText}>−</Text>
-            </Pressable>
-            <Text style={styles.calibVal}>{beatOffset >= 0 ? "+" : ""}{beatOffset.toFixed(2)}s</Text>
-            <Pressable onPress={() => setBeatOffset((v) => Math.round((v + 0.02) * 100) / 100)} style={styles.calibBtn}>
-              <Text style={styles.calibBtnText}>+</Text>
-            </Pressable>
-          </View>
-          <Text style={styles.calibHint}>
-            Horneá en SONGS["{song.title}"]: lyricOffset {lyricOffset.toFixed(2)} · beatOffset {beatOffset.toFixed(2)}
-          </Text>
+                  {s.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
-      )}
 
-      {/* Transport controls */}
-      <View style={[styles.controls, { paddingBottom: insets.bottom + 12 }]}>
-        <Text style={styles.clock}>
-          {elapsed.toFixed(1)}
-          {status.duration ? ` / ${status.duration.toFixed(0)}s` : "s"}
-        </Text>
-        <Pressable onPress={togglePlay} style={styles.playBtn} disabled={!status.isLoaded}>
-          <Text style={styles.playBtnText}>
-            {!status.isLoaded ? "Cargando…" : playing ? "⏸ Pausa" : "▶ Play"}
+        {/* Mood (Cyanite) + sync source badges */}
+        <View style={styles.badgeRow}>
+          <Text style={[styles.moodBadge, { color: colors.accent, borderColor: colors.accent }]}>
+            {topMood} · {song.bpm} BPM
           </Text>
-        </Pressable>
-        <Pressable onPress={restart} style={styles.smallBtn}>
-          <Text style={styles.smallBtnText}>↺</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setHapticMode((m) => HAPTIC_NEXT[m])}
-          style={[styles.smallBtn, hapticMode !== "off" && styles.smallBtnOn]}
-        >
-          <Text style={styles.smallBtnText}>{HAPTIC_ICON[hapticMode]}</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setCalibrate((c) => !c)}
-          style={[styles.smallBtn, calibrate && styles.smallBtnOn]}
-        >
-          <Text style={styles.smallBtnText}>⚙️</Text>
-        </Pressable>
+          {data && (
+            <Text style={styles.badge}>
+              {data.source === "richsync"
+                ? "● palabra-por-palabra"
+                : data.source === "subtitle"
+                  ? "● línea-por-línea"
+                  : "○ instrumental"}
+            </Text>
+          )}
+        </View>
+
+        {/* Lyrics stage — the current line forms from particles, center stage,
+            with the neighbours drifting faintly in the void. */}
+        <View style={styles.stage}>
+          {isLoading && (
+            <View style={styles.center}>
+              <ActivityIndicator color={colors.accent} />
+              <Text style={styles.dim}>Trayendo la letra en vivo…</Text>
+            </View>
+          )}
+          {isError && (
+            <View style={styles.center}>
+              <Text style={styles.errTitle}>No se pudo traer la letra</Text>
+              <Text style={styles.dim}>{String((error as Error)?.message ?? error)}</Text>
+              <Text style={styles.hint}>
+                ¿Está seteado EXPO_PUBLIC_API_URL y el api-server público?
+              </Text>
+            </View>
+          )}
+          {!isLoading && !isError && lines.length === 0 && (
+            <View style={styles.center}>
+              <Text style={styles.instrumentalMark}>♪</Text>
+              <Text style={styles.dim}>Instrumental — sentí el ritmo</Text>
+            </View>
+          )}
+          {!isLoading && !isError && lines.length > 0 && (
+            <>
+              <Text style={styles.ghost} numberOfLines={2}>
+                {prevText ?? ""}
+              </Text>
+              <View style={styles.current}>
+                {currentWords.length > 0 ? (
+                  <ParticleLine key={activeLineIndex} words={currentWords} accent={colors.accent} size={32} />
+                ) : (
+                  <Text style={styles.waiting}>♪</Text>
+                )}
+              </View>
+              <Text style={styles.ghost} numberOfLines={2}>
+                {nextText ?? ""}
+              </Text>
+            </>
+          )}
+        </View>
+
+        {/* Sync calibration panel (Day 5) — nudge offsets live, then bake the
+            values into SONGS. Hidden unless the ⚙️ toggle is on. */}
+        {calibrate && (
+          <BlurView intensity={30} tint="dark" style={styles.calib}>
+            <View style={styles.calibRow}>
+              <Text style={styles.calibLabel}>Letra</Text>
+              <Pressable onPress={() => setLyricOffset((v) => Math.round((v - 0.1) * 100) / 100)} style={styles.calibBtn}>
+                <Text style={styles.calibBtnText}>−</Text>
+              </Pressable>
+              <Text style={styles.calibVal}>{lyricOffset >= 0 ? "+" : ""}{lyricOffset.toFixed(2)}s</Text>
+              <Pressable onPress={() => setLyricOffset((v) => Math.round((v + 0.1) * 100) / 100)} style={styles.calibBtn}>
+                <Text style={styles.calibBtnText}>+</Text>
+              </Pressable>
+            </View>
+            <View style={styles.calibRow}>
+              <Text style={styles.calibLabel}>Beat</Text>
+              <Pressable onPress={() => setBeatOffset((v) => Math.round((v - 0.02) * 100) / 100)} style={styles.calibBtn}>
+                <Text style={styles.calibBtnText}>−</Text>
+              </Pressable>
+              <Text style={styles.calibVal}>{beatOffset >= 0 ? "+" : ""}{beatOffset.toFixed(2)}s</Text>
+              <Pressable onPress={() => setBeatOffset((v) => Math.round((v + 0.02) * 100) / 100)} style={styles.calibBtn}>
+                <Text style={styles.calibBtnText}>+</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.calibHint}>
+              Horneá en SONGS["{song.title}"]: lyricOffset {lyricOffset.toFixed(2)} · beatOffset {beatOffset.toFixed(2)}
+            </Text>
+          </BlurView>
+        )}
+
+        {/* Transport controls — frosted-glass bar floating over the galaxy. */}
+        <BlurView intensity={40} tint="dark" style={[styles.controls, { marginBottom: insets.bottom + spacing[2] }]}>
+          <Text style={styles.clock}>
+            {elapsed.toFixed(1)}
+            {status.duration ? ` / ${status.duration.toFixed(0)}s` : "s"}
+          </Text>
+          <IconButton
+            icon={!status.isLoaded ? "hourglass" : playing ? "pause" : "play"}
+            label={!status.isLoaded ? "Cargando…" : playing ? "Pausa" : "Play"}
+            onPress={togglePlay}
+            accent={colors.accent}
+            variant="primary"
+            disabled={!status.isLoaded}
+          />
+          <IconButton icon="play-skip-back" onPress={restart} accent={colors.accent} accessibilityLabel="Reiniciar" />
+          <IconButton
+            icon={HAPTIC_ICON[hapticMode]}
+            onPress={() => setHapticMode((m) => HAPTIC_NEXT[m])}
+            accent={colors.accent}
+            active={hapticMode !== "off"}
+            accessibilityLabel="Modo háptico"
+          />
+          <IconButton
+            icon="options"
+            onPress={() => setCalibrate((c) => !c)}
+            accent={colors.accent}
+            active={calibrate}
+            accessibilityLabel="Calibración"
+          />
+        </BlurView>
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0b0b12", paddingHorizontal: 16 },
-  appTitle: { color: "#fff", fontSize: 24, fontWeight: "800", marginBottom: 12 },
-  songRow: { flexDirection: "row", gap: 8, marginBottom: 10 },
+  root: { flex: 1, backgroundColor: "#05060d" },
+  container: { flex: 1, paddingHorizontal: spacing[4] },
+  appTitle: {
+    color: ink.textHi,
+    fontSize: 26,
+    fontFamily: font.bold,
+    letterSpacing: 0.3,
+    marginBottom: spacing[3],
+    textShadowColor: "rgba(124,58,237,0.6)",
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 16,
+  },
+  songRow: { flexDirection: "row", gap: spacing[2], marginBottom: spacing[3] },
   songChip: {
     flex: 1,
-    backgroundColor: "#1a1a26",
-    borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    backgroundColor: ink.surface,
+    borderWidth: 1,
+    borderColor: ink.border,
+    borderRadius: radius.pill,
+    paddingVertical: spacing[2] + 2,
+    paddingHorizontal: spacing[2],
   },
-  songChipActive: { backgroundColor: "#6d28d9" },
-  songChipText: { color: "#9ca3af", fontSize: 11, fontWeight: "600", textAlign: "center" },
-  songChipTextActive: { color: "#fff" },
-  badgeRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
-  badge: { color: "#9ca3af", fontSize: 12, fontWeight: "600" },
+  songChipText: { color: ink.textMid, fontSize: 12, fontFamily: font.semibold, textAlign: "center" },
+  badgeRow: { flexDirection: "row", alignItems: "center", gap: spacing[2], marginBottom: spacing[2] },
+  badge: { color: ink.textMid, fontSize: 12, fontFamily: font.semibold },
   moodBadge: {
     fontSize: 12,
-    fontWeight: "800",
+    fontFamily: font.bold,
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing[3],
+    paddingVertical: 3,
     textTransform: "capitalize",
+    overflow: "hidden",
   },
-  lyricsBox: { flex: 1 },
-  lyricsContent: { paddingVertical: 12 },
-  lineWrap: { marginVertical: 8 },
-  line: { color: "#4b5563", fontSize: 22, fontWeight: "700", lineHeight: 30 },
-  linePast: { color: "#374151" },
-  lineActive: { color: "#fff", fontSize: 28, fontWeight: "800", lineHeight: 38 },
-  wordSung: { color: "#a78bfa", fontSize: 28, fontWeight: "800" },
-  wordPending: { color: "#6b7280", fontSize: 28, fontWeight: "800" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingTop: 60 },
-  dim: { color: "#9ca3af", fontSize: 14, textAlign: "center" },
-  hint: { color: "#6b7280", fontSize: 12, textAlign: "center", marginTop: 6 },
-  errTitle: { color: "#f87171", fontSize: 16, fontWeight: "700" },
-  controls: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 8 },
-  clock: { color: "#6b7280", fontSize: 12, width: 78, fontVariant: ["tabular-nums"] },
-  playBtn: {
-    flex: 1,
-    backgroundColor: "#6d28d9",
-    borderRadius: 14,
-    paddingVertical: 16,
+  stage: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing[5] },
+  current: { alignItems: "center", justifyContent: "center", paddingHorizontal: spacing[2] },
+  ghost: {
+    color: "rgba(148,163,184,0.5)",
+    fontSize: 17,
+    fontFamily: font.medium,
+    textAlign: "center",
+    paddingHorizontal: spacing[4],
+  },
+  waiting: { color: "rgba(255,255,255,0.5)", fontSize: 34 },
+  instrumentalMark: { color: ink.textHi, fontSize: 48, fontFamily: font.bold },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing[3] },
+  dim: { color: ink.textMid, fontSize: 14, fontFamily: font.regular, textAlign: "center" },
+  hint: { color: ink.textLow, fontSize: 12, fontFamily: font.regular, textAlign: "center", marginTop: spacing[2] },
+  errTitle: { color: ink.danger, fontSize: 16, fontFamily: font.bold },
+  controls: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: spacing[3],
+    paddingVertical: spacing[3],
+    paddingHorizontal: spacing[3],
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: ink.border,
+    overflow: "hidden",
+    ...shadow.soft,
   },
-  playBtnText: { color: "#fff", fontSize: 18, fontWeight: "800" },
-  smallBtn: {
-    backgroundColor: "#1a1a26",
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+  clock: {
+    color: ink.textMid,
+    fontSize: 12,
+    fontFamily: monoFont,
+    width: 74,
+    fontVariant: ["tabular-nums"],
   },
-  smallBtnOn: { backgroundColor: "#3b2a63" },
-  smallBtnText: { color: "#fff", fontSize: 18 },
   calib: {
-    backgroundColor: "#15151f",
-    borderRadius: 14,
-    padding: 12,
-    gap: 8,
-    marginBottom: 4,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: ink.border,
+    padding: spacing[3],
+    gap: spacing[2],
+    marginBottom: spacing[2],
+    overflow: "hidden",
   },
-  calibRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  calibLabel: { color: "#9ca3af", fontSize: 13, fontWeight: "700", width: 48 },
+  calibRow: { flexDirection: "row", alignItems: "center", gap: spacing[3] },
+  calibLabel: { color: ink.textMid, fontSize: 13, fontFamily: font.bold, width: 48 },
   calibBtn: {
-    backgroundColor: "#2a2a3a",
-    borderRadius: 10,
+    backgroundColor: ink.surfaceStrong,
+    borderRadius: radius.md,
     width: 40,
     height: 36,
     alignItems: "center",
     justifyContent: "center",
   },
-  calibBtnText: { color: "#fff", fontSize: 20, fontWeight: "800" },
+  calibBtnText: { color: ink.textHi, fontSize: 20, fontFamily: font.bold },
   calibVal: {
-    color: "#fff",
+    color: ink.textHi,
     fontSize: 15,
-    fontWeight: "800",
+    fontFamily: font.bold,
     width: 64,
     textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
-  calibHint: { color: "#6b7280", fontSize: 11 },
+  calibHint: { color: ink.textLow, fontSize: 11, fontFamily: font.regular },
 });

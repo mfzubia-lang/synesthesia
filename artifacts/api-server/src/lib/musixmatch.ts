@@ -36,7 +36,11 @@ export class MusixmatchNotConfiguredError extends Error {
 }
 
 function apiKey(): string {
-  const key = process.env.MUSIXMATCH_API_KEY?.trim();
+  // Accept either name: MUSIXMATCH_API_KEY (canonical) or MUSIXMATCH_PRO_API_KEY
+  // (the name used by the Musicathon Pro key in Replit Secrets).
+  const key =
+    process.env.MUSIXMATCH_API_KEY?.trim() ||
+    process.env.MUSIXMATCH_PRO_API_KEY?.trim();
   if (!key) throw new MusixmatchNotConfiguredError();
   return key;
 }

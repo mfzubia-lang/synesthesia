@@ -8,7 +8,7 @@
 // Podés pasar canciones por CLI:  node probe-musixmatch.mjs "Título|Artista" "Otro|Artista"
 // Si no pasás ninguna, usa la lista CANDIDATES de abajo.
 
-const API_KEY = process.env.MUSIXMATCH_API_KEY;
+const API_KEY = process.env.MUSIXMATCH_API_KEY || process.env.MUSIXMATCH_PRO_API_KEY;
 const BASE = "https://api.musixmatch.com/ws/1.1";
 
 if (!API_KEY) {

@@ -112,6 +112,20 @@ export function moodToColors(mood: MoodScores, dynamics: Dynamics = {}): Palette
   return { accent: toHex(accent), bg: toHex(bg), accentRgb: accent, bgRgb: bg };
 }
 
+/**
+ * Three gradient stops derived from a palette, for the immersive background.
+ * Top is the mood accent pulled toward dark (the song's "color" reads clearly),
+ * the middle stays dark enough to keep lyrics legible, and the bottom is near
+ * black. Because the palette is recomputed per segment via `paletteAt`, the
+ * gradient literally "breathes" with the song.
+ */
+export function moodGradient(p: Palette): [string, string, string] {
+  const top = mix(p.accentRgb, [11, 11, 18], 0.62); // accent-tinted, but dark
+  const mid = mix(p.bgRgb, [11, 11, 18], 0.4); // readable center
+  const bottom: RGB = [7, 7, 11]; // near-black floor
+  return [toHex(top), toHex(mid), toHex(bottom)];
+}
+
 /** Linear blend between two palettes (for evolving color across song segments). */
 export function lerpPalette(a: Palette, b: Palette, t: number): Palette {
   const accentRgb = mix(a.accentRgb, b.accentRgb, t);
