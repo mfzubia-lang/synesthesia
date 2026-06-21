@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -26,6 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GalaxyBackground } from "@/components/GalaxyBackground";
 import { IconButton } from "@/components/IconButton";
 import { ParticleLine, type WordPiece } from "@/components/ParticleLine";
+import { PlainLine } from "@/components/PlainLine";
 import {
   moodGradient,
   moodToColors,
@@ -100,18 +102,88 @@ const HAPTIC_ICON: Record<HapticMode, React.ComponentProps<typeof IconButton>["i
   off: "volume-mute",
 };
 
+// Lyric display style — how the active line is rendered.
+type LyricStyle = "particles" | "clean" | "karaoke";
+// Active-line font size presets.
+type TextSize = "S" | "M" | "L";
+const SIZE_PX: Record<TextSize, number> = { S: 24, M: 33, L: 46 };
+
 type FlatWord = { time: number; text: string; lineIndex: number };
+
+// --- small UI helpers for the settings sheet ---------------------------------
+
+function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  accent,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  accent: string;
+}) {
+  return (
+    <View style={styles.segment}>
+      {options.map((opt) => {
+        const selected = opt.value === value;
+        return (
+          <Pressable
+            key={opt.value}
+            onPress={() => onChange(opt.value)}
+            style={({ pressed }) => [
+              styles.segItem,
+              selected && { backgroundColor: "rgba(255,255,255,0.18)", borderColor: accent },
+              { opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Text style={[styles.segText, selected && { color: "#fff", fontFamily: font.bold }]} numberOfLines={1}>
+              {opt.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function ToggleRow({
+  label,
+  value,
+  onChange,
+  accent,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+  accent: string;
+}) {
+  return (
+    <Pressable style={styles.settingRow} onPress={() => onChange(!value)}>
+      <Text style={styles.settingLabel}>{label}</Text>
+      <View style={[styles.switch, value && { backgroundColor: accent, borderColor: accent }]}>
+        <View style={[styles.knob, value && styles.knobOn]} />
+      </View>
+    </Pressable>
+  );
+}
 
 export default function Index() {
   const insets = useSafeAreaInsets();
   const [song, setSong] = useState<(typeof SONGS)[number]>(SONGS[0]);
   const [hapticMode, setHapticMode] = useState<HapticMode>("beat");
 
-  // Day-5 sync calibration. Live offsets start from each song's baked-in values
-  // and can be nudged on-device while a song plays; read the value that feels
-  // tight and bake it into SONGS. `calibrate` toggles the tuning panel (hidden
-  // during the demo).
-  const [calibrate, setCalibrate] = useState(false);
+  // Display preferences — how the lyrics are shown.
+  const [lyricStyle, setLyricStyle] = useState<LyricStyle>("particles");
+  const [textSize, setTextSize] = useState<TextSize>("M");
+  const [showSurrounding, setShowSurrounding] = useState(true);
+  const [uppercase, setUppercase] = useState(false);
+
+  // Settings sheet (display options + haptics + advanced sync) visibility.
+  const [showSettings, setShowSettings] = useState(false);
+
+  // Live sync offsets start from each song's baked-in values and can be nudged
+  // on-device while a song plays (Sync · advanced section of the settings sheet).
   const [lyricOffset, setLyricOffset] = useState<number>(song.lyricOffset);
   const [beatOffset, setBeatOffset] = useState<number>(song.beatOffset);
 
@@ -226,7 +298,7 @@ export default function Index() {
     return idx;
   }, [isWordLevel, activeWordIndex, flatWords, lines, lyricClock]);
 
-  // The active line, split into words with their sung state — fed to ParticleLine.
+  // The active line, split into words with their sung state — fed to the renderer.
   const currentWords: WordPiece[] = useMemo(() => {
     if (activeLineIndex < 0 || !lines[activeLineIndex]) return [];
     const line = lines[activeLineIndex];
@@ -254,6 +326,16 @@ export default function Index() {
       sung: start + (i / toks.length) * span <= lyricClock,
     }));
   }, [activeLineIndex, activeWordIndex, isWordLevel, lines, flatWords, lyricClock]);
+
+  // Apply the uppercase preference for display (kept out of the timing logic).
+  const displayWords = useMemo(
+    () => (uppercase ? currentWords.map((w) => ({ ...w, text: w.text.toUpperCase() })) : currentWords),
+    [currentWords, uppercase],
+  );
+  const sizePx = SIZE_PX[textSize];
+
+  const fmt = (t: string | null | undefined) =>
+    t ? (uppercase ? t.toUpperCase() : t) : "";
 
   const prevText = activeLineIndex > 0 ? lines[activeLineIndex - 1]?.text : null;
   const nextText =
@@ -338,6 +420,22 @@ export default function Index() {
 
   const topMood = Object.entries(song.mood).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0];
 
+  // Render the active line in the chosen style.
+  const renderActiveLine = () => {
+    if (lyricStyle === "particles") {
+      return <ParticleLine key={`p-${activeLineIndex}`} words={displayWords} accent={colors.accent} size={sizePx} />;
+    }
+    return (
+      <PlainLine
+        key={`${lyricStyle}-${activeLineIndex}`}
+        words={displayWords}
+        accent={colors.accent}
+        size={sizePx}
+        glow={lyricStyle === "clean"}
+      />
+    );
+  };
+
   return (
     <View style={styles.root}>
       {/* The galaxy: nebula born in the mood color, spinning starfield, a core
@@ -380,84 +478,149 @@ export default function Index() {
           {data && (
             <Text style={styles.badge}>
               {data.source === "richsync"
-                ? "● palabra-por-palabra"
+                ? "● word-by-word"
                 : data.source === "subtitle"
-                  ? "● línea-por-línea"
+                  ? "● line-by-line"
                   : "○ instrumental"}
             </Text>
           )}
         </View>
 
-        {/* Lyrics stage — the current line forms from particles, center stage,
-            with the neighbours drifting faintly in the void. */}
+        {/* Lyrics stage — the current line, center stage, with the neighbours
+            drifting faintly in the void. */}
         <View style={styles.stage}>
           {isLoading && (
             <View style={styles.center}>
               <ActivityIndicator color={colors.accent} />
-              <Text style={styles.dim}>Trayendo la letra en vivo…</Text>
+              <Text style={styles.dim}>Fetching lyrics live…</Text>
             </View>
           )}
           {isError && (
             <View style={styles.center}>
-              <Text style={styles.errTitle}>No se pudo traer la letra</Text>
+              <Text style={styles.errTitle}>Couldn’t load the lyrics</Text>
               <Text style={styles.dim}>{String((error as Error)?.message ?? error)}</Text>
               <Text style={styles.hint}>
-                ¿Está seteado EXPO_PUBLIC_API_URL y el api-server público?
+                Is the lyrics API reachable from this device?
               </Text>
             </View>
           )}
           {!isLoading && !isError && lines.length === 0 && (
             <View style={styles.center}>
               <Text style={styles.instrumentalMark}>♪</Text>
-              <Text style={styles.dim}>Instrumental — sentí el ritmo</Text>
+              <Text style={styles.dim}>Instrumental — feel the rhythm</Text>
             </View>
           )}
           {!isLoading && !isError && lines.length > 0 && (
             <>
-              <Text style={styles.ghost} numberOfLines={2}>
-                {prevText ?? ""}
-              </Text>
+              {showSurrounding && (
+                <Text style={styles.ghost} numberOfLines={2}>
+                  {fmt(prevText)}
+                </Text>
+              )}
               <View style={styles.current}>
-                {currentWords.length > 0 ? (
-                  <ParticleLine key={activeLineIndex} words={currentWords} accent={colors.accent} size={32} />
+                {displayWords.length > 0 ? (
+                  renderActiveLine()
                 ) : (
                   <Text style={styles.waiting}>♪</Text>
                 )}
               </View>
-              <Text style={styles.ghost} numberOfLines={2}>
-                {nextText ?? ""}
-              </Text>
+              {showSurrounding && (
+                <Text style={styles.ghost} numberOfLines={2}>
+                  {fmt(nextText)}
+                </Text>
+              )}
             </>
           )}
         </View>
 
-        {/* Sync calibration panel (Day 5) — nudge offsets live, then bake the
-            values into SONGS. Hidden unless the ⚙️ toggle is on. */}
-        {calibrate && (
-          <BlurView intensity={30} tint="dark" style={styles.calib}>
-            <View style={styles.calibRow}>
-              <Text style={styles.calibLabel}>Letra</Text>
-              <Pressable onPress={() => setLyricOffset((v) => Math.round((v - 0.1) * 100) / 100)} style={styles.calibBtn}>
-                <Text style={styles.calibBtnText}>−</Text>
-              </Pressable>
-              <Text style={styles.calibVal}>{lyricOffset >= 0 ? "+" : ""}{lyricOffset.toFixed(2)}s</Text>
-              <Pressable onPress={() => setLyricOffset((v) => Math.round((v + 0.1) * 100) / 100)} style={styles.calibBtn}>
-                <Text style={styles.calibBtnText}>+</Text>
-              </Pressable>
+        {/* Settings sheet — display options, haptics, and advanced sync. Overlay
+            so it never disturbs the lyrics layout regardless of how many options. */}
+        {showSettings && (
+          <BlurView intensity={50} tint="dark" style={[styles.sheet, { top: insets.top + spacing[2], bottom: insets.bottom + spacing[2] }]}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Settings</Text>
+              <IconButton
+                icon="close"
+                onPress={() => setShowSettings(false)}
+                accent={colors.accent}
+                accessibilityLabel="Close settings"
+              />
             </View>
-            <View style={styles.calibRow}>
-              <Text style={styles.calibLabel}>Beat</Text>
-              <Pressable onPress={() => setBeatOffset((v) => Math.round((v - 0.02) * 100) / 100)} style={styles.calibBtn}>
-                <Text style={styles.calibBtnText}>−</Text>
-              </Pressable>
-              <Text style={styles.calibVal}>{beatOffset >= 0 ? "+" : ""}{beatOffset.toFixed(2)}s</Text>
-              <Pressable onPress={() => setBeatOffset((v) => Math.round((v + 0.02) * 100) / 100)} style={styles.calibBtn}>
-                <Text style={styles.calibBtnText}>+</Text>
-              </Pressable>
-            </View>
-            <Text style={styles.calibHint}>
-              Horneá en SONGS["{song.title}"]: lyricOffset {lyricOffset.toFixed(2)} · beatOffset {beatOffset.toFixed(2)}
-            </Text>
+            <ScrollView contentContainerStyle={styles.sheetBody} showsVerticalScrollIndicator={false}>
+              <Text style={styles.sheetSection}>Lyrics</Text>
+
+              <Text style={styles.settingLabel}>Display style</Text>
+              <Segmented
+                accent={colors.accent}
+                value={lyricStyle}
+                onChange={setLyricStyle}
+                options={[
+                  { value: "particles", label: "Particles" },
+                  { value: "clean", label: "Clean" },
+                  { value: "karaoke", label: "Karaoke" },
+                ]}
+              />
+
+              <Text style={[styles.settingLabel, { marginTop: spacing[3] }]}>Text size</Text>
+              <Segmented
+                accent={colors.accent}
+                value={textSize}
+                onChange={setTextSize}
+                options={[
+                  { value: "S", label: "Small" },
+                  { value: "M", label: "Medium" },
+                  { value: "L", label: "Large" },
+                ]}
+              />
+
+              <ToggleRow
+                label="Show surrounding lines"
+                value={showSurrounding}
+                onChange={setShowSurrounding}
+                accent={colors.accent}
+              />
+              <ToggleRow
+                label="Uppercase lyrics"
+                value={uppercase}
+                onChange={setUppercase}
+                accent={colors.accent}
+              />
+
+              <Text style={[styles.sheetSection, { marginTop: spacing[4] }]}>Haptics</Text>
+              <Text style={styles.settingLabel}>Feedback mode</Text>
+              <Segmented
+                accent={colors.accent}
+                value={hapticMode}
+                onChange={setHapticMode}
+                options={[
+                  { value: "beat", label: "Beat" },
+                  { value: "word", label: "Word" },
+                  { value: "off", label: "Off" },
+                ]}
+              />
+
+              <Text style={[styles.sheetSection, { marginTop: spacing[4] }]}>Sync · advanced</Text>
+              <View style={styles.calibRow}>
+                <Text style={styles.calibLabel}>Lyrics</Text>
+                <Pressable onPress={() => setLyricOffset((v) => Math.round((v - 0.1) * 100) / 100)} style={styles.calibBtn}>
+                  <Text style={styles.calibBtnText}>−</Text>
+                </Pressable>
+                <Text style={styles.calibVal}>{lyricOffset >= 0 ? "+" : ""}{lyricOffset.toFixed(2)}s</Text>
+                <Pressable onPress={() => setLyricOffset((v) => Math.round((v + 0.1) * 100) / 100)} style={styles.calibBtn}>
+                  <Text style={styles.calibBtnText}>+</Text>
+                </Pressable>
+              </View>
+              <View style={styles.calibRow}>
+                <Text style={styles.calibLabel}>Beat</Text>
+                <Pressable onPress={() => setBeatOffset((v) => Math.round((v - 0.02) * 100) / 100)} style={styles.calibBtn}>
+                  <Text style={styles.calibBtnText}>−</Text>
+                </Pressable>
+                <Text style={styles.calibVal}>{beatOffset >= 0 ? "+" : ""}{beatOffset.toFixed(2)}s</Text>
+                <Pressable onPress={() => setBeatOffset((v) => Math.round((v + 0.02) * 100) / 100)} style={styles.calibBtn}>
+                  <Text style={styles.calibBtnText}>+</Text>
+                </Pressable>
+              </View>
+            </ScrollView>
           </BlurView>
         )}
 
@@ -469,26 +632,26 @@ export default function Index() {
           </Text>
           <IconButton
             icon={!status.isLoaded ? "hourglass" : playing ? "pause" : "play"}
-            label={!status.isLoaded ? "Cargando…" : playing ? "Pausa" : "Play"}
+            label={!status.isLoaded ? "Loading…" : playing ? "Pause" : "Play"}
             onPress={togglePlay}
             accent={colors.accent}
             variant="primary"
             disabled={!status.isLoaded}
           />
-          <IconButton icon="play-skip-back" onPress={restart} accent={colors.accent} accessibilityLabel="Reiniciar" />
+          <IconButton icon="play-skip-back" onPress={restart} accent={colors.accent} accessibilityLabel="Restart" />
           <IconButton
             icon={HAPTIC_ICON[hapticMode]}
             onPress={() => setHapticMode((m) => HAPTIC_NEXT[m])}
             accent={colors.accent}
             active={hapticMode !== "off"}
-            accessibilityLabel="Modo háptico"
+            accessibilityLabel="Haptics mode"
           />
           <IconButton
-            icon="options"
-            onPress={() => setCalibrate((c) => !c)}
+            icon="settings-sharp"
+            onPress={() => setShowSettings((c) => !c)}
             accent={colors.accent}
-            active={calibrate}
-            accessibilityLabel="Calibración"
+            active={showSettings}
+            accessibilityLabel="Settings"
           />
         </BlurView>
       </View>
@@ -566,17 +729,78 @@ const styles = StyleSheet.create({
     width: 74,
     fontVariant: ["tabular-nums"],
   },
-  calib: {
+
+  // Settings sheet
+  sheet: {
+    position: "absolute",
+    left: spacing[3],
+    right: spacing[3],
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: ink.border,
-    padding: spacing[3],
-    gap: spacing[2],
-    marginBottom: spacing[2],
     overflow: "hidden",
+    padding: spacing[4],
+    ...shadow.soft,
   },
-  calibRow: { flexDirection: "row", alignItems: "center", gap: spacing[3] },
-  calibLabel: { color: ink.textMid, fontSize: 13, fontFamily: font.bold, width: 48 },
+  sheetHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing[2] },
+  sheetTitle: { color: ink.textHi, fontSize: 20, fontFamily: font.bold },
+  sheetBody: { paddingBottom: spacing[4], gap: spacing[2] },
+  sheetSection: {
+    color: ink.textMid,
+    fontSize: 12,
+    fontFamily: font.bold,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    marginBottom: spacing[1],
+  },
+  settingLabel: { color: ink.textHi, fontSize: 14, fontFamily: font.semibold },
+
+  // Segmented control
+  segment: {
+    flexDirection: "row",
+    gap: spacing[2],
+    marginTop: spacing[1],
+  },
+  segItem: {
+    flex: 1,
+    backgroundColor: ink.surface,
+    borderWidth: 1,
+    borderColor: ink.border,
+    borderRadius: radius.md,
+    paddingVertical: spacing[2] + 2,
+    paddingHorizontal: spacing[2],
+    alignItems: "center",
+  },
+  segText: { color: ink.textMid, fontSize: 13, fontFamily: font.semibold },
+
+  // Toggle row
+  settingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: spacing[2] + 2,
+  },
+  switch: {
+    width: 46,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: ink.surfaceStrong,
+    borderWidth: 1,
+    borderColor: ink.border,
+    padding: 3,
+    justifyContent: "center",
+  },
+  knob: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: "#fff",
+  },
+  knobOn: { transform: [{ translateX: 18 }] },
+
+  // Advanced sync rows
+  calibRow: { flexDirection: "row", alignItems: "center", gap: spacing[3], marginTop: spacing[1] },
+  calibLabel: { color: ink.textMid, fontSize: 13, fontFamily: font.bold, width: 52 },
   calibBtn: {
     backgroundColor: ink.surfaceStrong,
     borderRadius: radius.md,
@@ -594,5 +818,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
-  calibHint: { color: ink.textLow, fontSize: 11, fontFamily: font.regular },
 });
