@@ -1,10 +1,12 @@
-// Draggable progress / seek bar. Tap or drag anywhere on the track to scrub.
-// Uses PanResponder (built into RN) so there's no extra native dependency and it
-// works in Expo Go and on web. While dragging it reports the fraction live
+// Draggable progress / seek bar. Tap to jump, or drag to scrub forward/back.
+// Uses react-native-gesture-handler (the app's gesture system) for reliable
+// dragging in Expo Go and on web. Reports the fraction live while dragging
 // (onScrub) and commits the seek on release (onSeek).
 
 import React, { useRef, useState } from "react";
-import { PanResponder, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { runOnJS } from "react-native-reanimated";
 
 import { radius } from "@/constants/theme";
 
@@ -28,67 +30,70 @@ export function SeekBar({ progress, accent, onScrub, onSeek, disabled = false }:
 
   const fracFromX = (x: number) => clamp01(x / (widthRef.current || 1));
 
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => !disabled,
-      onMoveShouldSetPanResponder: () => !disabled,
-      onPanResponderGrant: (e) => {
-        const f = fracFromX(e.nativeEvent.locationX);
-        setDrag(f);
-        onScrub?.(f);
-      },
-      onPanResponderMove: (e) => {
-        const f = fracFromX(e.nativeEvent.locationX);
-        setDrag(f);
-        onScrub?.(f);
-      },
-      onPanResponderRelease: (e) => {
-        const f = fracFromX(e.nativeEvent.locationX);
-        setDrag(null);
-        onSeek(f);
-      },
-      onPanResponderTerminate: () => setDrag(null),
-    }),
-  ).current;
+  const begin = (x: number) => {
+    const f = fracFromX(x);
+    setDrag(f);
+    onScrub?.(f);
+  };
+  const move = (x: number) => {
+    const f = fracFromX(x);
+    setDrag(f);
+    onScrub?.(f);
+  };
+  const end = (x: number) => {
+    const f = fracFromX(x);
+    setDrag(null);
+    onSeek(f);
+  };
+
+  // minDistance(0) so a plain tap also activates (tap-to-jump), not just a drag.
+  const gesture = Gesture.Pan()
+    .enabled(!disabled)
+    .minDistance(0)
+    .onBegin((e) => runOnJS(begin)(e.x))
+    .onUpdate((e) => runOnJS(move)(e.x))
+    .onEnd((e) => runOnJS(end)(e.x))
+    .onFinalize(() => runOnJS(setDrag)(null));
 
   return (
-    <View
-      style={styles.hit}
-      onLayout={(ev) => (widthRef.current = ev.nativeEvent.layout.width)}
-      {...pan.panHandlers}
-    >
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${shown * 100}%`, backgroundColor: accent }]} />
-      </View>
+    <GestureDetector gesture={gesture}>
       <View
-        style={[
-          styles.thumb,
-          { left: `${shown * 100}%`, backgroundColor: accent, opacity: disabled ? 0.4 : 1 },
-          drag != null && styles.thumbActive,
-        ]}
-      />
-    </View>
+        style={styles.hit}
+        onLayout={(ev) => (widthRef.current = ev.nativeEvent.layout.width)}
+      >
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${shown * 100}%`, backgroundColor: accent }]} />
+        </View>
+        <View
+          style={[
+            styles.thumb,
+            { left: `${shown * 100}%`, backgroundColor: accent, opacity: disabled ? 0.4 : 1 },
+            drag != null && styles.thumbActive,
+          ]}
+        />
+      </View>
+    </GestureDetector>
   );
 }
 
 const styles = StyleSheet.create({
   // generous vertical hit area so the thin track is easy to grab
-  hit: { height: 28, justifyContent: "center" },
+  hit: { height: 34, justifyContent: "center" },
   track: {
-    height: 5,
+    height: 6,
     borderRadius: radius.pill,
-    backgroundColor: "rgba(255,255,255,0.16)",
+    backgroundColor: "rgba(255,255,255,0.18)",
     overflow: "hidden",
   },
-  fill: { height: 5, borderRadius: radius.pill },
+  fill: { height: 6, borderRadius: radius.pill },
   thumb: {
     position: "absolute",
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    marginLeft: -8, // center on the position
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    marginLeft: -9, // center on the position
     borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.9)",
+    borderColor: "rgba(255,255,255,0.95)",
   },
-  thumbActive: { transform: [{ scale: 1.25 }] },
+  thumbActive: { transform: [{ scale: 1.3 }] },
 });
