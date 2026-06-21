@@ -28,6 +28,7 @@ import { GalaxyBackground } from "@/components/GalaxyBackground";
 import { IconButton } from "@/components/IconButton";
 import { ParticleLine, type WordPiece } from "@/components/ParticleLine";
 import { PlainLine } from "@/components/PlainLine";
+import { SeekBar } from "@/components/SeekBar";
 import {
   moodGradient,
   moodToColors,
@@ -423,6 +424,32 @@ export default function Index() {
     pulse.value = withTiming(0, { duration: 120 });
   }
 
+  const totalDuration = status.duration ?? 0;
+  const progress = totalDuration > 0 ? elapsed / totalDuration : 0;
+
+  // Live preview while dragging the seek bar: move the lyric clock so the words
+  // and color follow the thumb. The actual audio seek happens on release.
+  function scrubPreview(frac: number) {
+    if (totalDuration > 0) setElapsed(frac * totalDuration);
+  }
+  // Commit the seek: jump the audio and re-arm the beat/haptic trackers.
+  function seekToFraction(frac: number) {
+    if (totalDuration <= 0) return;
+    const target = frac * totalDuration;
+    player.seekTo(target);
+    setElapsed(target);
+    lastHapticRef.current = -1;
+    lastBeatRef.current = -1;
+    pulse.value = withTiming(0, { duration: 120 });
+  }
+
+  const fmtTime = (s: number) => {
+    const v = Number.isFinite(s) && s > 0 ? s : 0;
+    const m = Math.floor(v / 60);
+    const ss = Math.floor(v % 60).toString().padStart(2, "0");
+    return `${m}:${ss}`;
+  };
+
   const topMood = Object.entries(song.mood).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0];
 
   // Render the active line in the chosen style.
@@ -631,33 +658,46 @@ export default function Index() {
 
         {/* Transport controls — frosted-glass bar floating over the galaxy. */}
         <BlurView intensity={40} tint="dark" style={[styles.controls, { marginBottom: insets.bottom + spacing[2] }]}>
-          <Text style={styles.clock}>
-            {elapsed.toFixed(1)}
-            {status.duration ? ` / ${status.duration.toFixed(0)}s` : "s"}
-          </Text>
-          <IconButton
-            icon={!status.isLoaded ? "hourglass" : playing ? "pause" : "play"}
-            onPress={togglePlay}
-            accent={colors.accent}
-            variant="primary"
-            disabled={!status.isLoaded}
-            accessibilityLabel={!status.isLoaded ? "Loading" : playing ? "Pause" : "Play"}
-          />
-          <IconButton icon="play-skip-back" onPress={restart} accent={colors.accent} accessibilityLabel="Restart" />
-          <IconButton
-            icon={HAPTIC_ICON[hapticMode]}
-            onPress={() => setHapticMode((m) => HAPTIC_NEXT[m])}
-            accent={colors.accent}
-            active={hapticMode !== "off"}
-            accessibilityLabel="Haptics mode"
-          />
-          <IconButton
-            icon="settings-sharp"
-            onPress={() => setShowSettings((c) => !c)}
-            accent={colors.accent}
-            active={showSettings}
-            accessibilityLabel="Settings"
-          />
+          {/* Seek bar: tap or drag to choose what part of the song to play. */}
+          <View style={styles.seekRow}>
+            <Text style={styles.time}>{fmtTime(elapsed)}</Text>
+            <View style={styles.seekBarWrap}>
+              <SeekBar
+                progress={progress}
+                accent={colors.accent}
+                onScrub={scrubPreview}
+                onSeek={seekToFraction}
+                disabled={!status.isLoaded || totalDuration <= 0}
+              />
+            </View>
+            <Text style={styles.time}>{fmtTime(totalDuration)}</Text>
+          </View>
+
+          <View style={styles.buttonsRow}>
+            <IconButton
+              icon={!status.isLoaded ? "hourglass" : playing ? "pause" : "play"}
+              onPress={togglePlay}
+              accent={colors.accent}
+              variant="primary"
+              disabled={!status.isLoaded}
+              accessibilityLabel={!status.isLoaded ? "Loading" : playing ? "Pause" : "Play"}
+            />
+            <IconButton icon="play-skip-back" onPress={restart} accent={colors.accent} accessibilityLabel="Restart" />
+            <IconButton
+              icon={HAPTIC_ICON[hapticMode]}
+              onPress={() => setHapticMode((m) => HAPTIC_NEXT[m])}
+              accent={colors.accent}
+              active={hapticMode !== "off"}
+              accessibilityLabel="Haptics mode"
+            />
+            <IconButton
+              icon="settings-sharp"
+              onPress={() => setShowSettings((c) => !c)}
+              accent={colors.accent}
+              active={showSettings}
+              accessibilityLabel="Settings"
+            />
+          </View>
         </BlurView>
       </View>
     </View>
@@ -716,23 +756,29 @@ const styles = StyleSheet.create({
   hint: { color: ink.textLow, fontSize: 12, fontFamily: font.regular, textAlign: "center", marginTop: spacing[2] },
   errTitle: { color: ink.danger, fontSize: 16, fontFamily: font.bold },
   controls: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing[2],
     paddingVertical: spacing[3],
     paddingHorizontal: spacing[3],
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: ink.border,
     overflow: "hidden",
+    gap: spacing[2],
     ...shadow.soft,
   },
-  clock: {
+  seekRow: { flexDirection: "row", alignItems: "center", gap: spacing[2] },
+  seekBarWrap: { flex: 1 },
+  buttonsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing[2],
+  },
+  time: {
     color: ink.textMid,
     fontSize: 11,
     fontFamily: monoFont,
-    width: 56,
+    width: 38,
+    textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
 
