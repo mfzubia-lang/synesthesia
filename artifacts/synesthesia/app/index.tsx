@@ -223,7 +223,6 @@ export default function Index() {
   // throttle the live audio seeks; the guard stops the player-clock mirror from
   // fighting the drag.
   const seekingRef = useRef(false);
-  const lastSeekRef = useRef(0);
   const seekTargetRef = useRef<number | null>(null);
   const guardUntilRef = useRef(0);
 
@@ -453,16 +452,13 @@ export default function Index() {
   // the thumb back to the old position mid-drag.
   function scrubPreview(frac: number) {
     if (totalDuration <= 0) return;
-    const target = frac * totalDuration;
+    // Visual-only preview while dragging (lyrics + color follow the thumb). The
+    // actual audio seek happens once, on release — seeking on every move event
+    // left the native iOS player in a bad state (jumping to the start).
     seekingRef.current = true;
-    seekTargetRef.current = target;
-    guardUntilRef.current = Date.now() + 2000;
-    setElapsed(target);
-    const now = Date.now();
-    if (now - lastSeekRef.current > 90) {
-      lastSeekRef.current = now;
-      player.seekTo(target);
-    }
+    seekTargetRef.current = frac * totalDuration;
+    guardUntilRef.current = Date.now() + 4000;
+    setElapsed(frac * totalDuration);
   }
   // On release: commit the final position and re-arm the beat/haptic trackers.
   function seekToFraction(frac: number) {
