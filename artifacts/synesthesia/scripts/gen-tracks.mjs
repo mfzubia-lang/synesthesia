@@ -14,9 +14,9 @@ if (!TOKEN) { console.error("❌ Falta CYANITE_ACCESS_TOKEN"); process.exit(1); 
 
 // title (must match app SONGS + SONG_SEGMENTS keys) -> bundled mp3
 const TRACKS = [
-  { title: "Crazy Glue", file: "../assets/audio/crazy-glue.mp3" },
-  { title: "Already There", file: "../assets/audio/already-there.mp3" },
-  { title: "Swansong", file: "../assets/audio/swansong.mp3" },
+  { title: "She Dreams In Blue", file: "../assets/audio/she-dreams-in-blue.mp3" },
+  { title: "Coffee", file: "../assets/audio/coffee.mp3" },
+  { title: "Gravity", file: "../assets/audio/gravity.mp3" },
 ];
 
 const MOOD_TAGS = ["aggressive","calm","chilled","dark","energetic","epic","happy","romantic","sad","scary","sexy","ethereal","uplifting"];
