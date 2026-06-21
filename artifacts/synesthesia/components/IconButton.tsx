@@ -58,7 +58,7 @@ export function IconButton({
       ]}
     >
       <View style={styles.row}>
-        <Ionicons name={icon} size={primary ? 22 : 20} color={fg} />
+        <Ionicons name={icon} size={primary ? 26 : 20} color={fg} />
         {label ? <Text style={[styles.label, { color: fg }]}>{label}</Text> : null}
       </View>
     </Pressable>
@@ -73,13 +73,12 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   primary: {
-    flex: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
+    width: 64,
+    height: 64,
   },
   ghost: {
-    width: 52,
-    height: 52,
+    width: 48,
+    height: 48,
     backgroundColor: "rgba(255,255,255,0.06)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.10)",

@@ -632,11 +632,11 @@ export default function Index() {
           </Text>
           <IconButton
             icon={!status.isLoaded ? "hourglass" : playing ? "pause" : "play"}
-            label={!status.isLoaded ? "Loading…" : playing ? "Pause" : "Play"}
             onPress={togglePlay}
             accent={colors.accent}
             variant="primary"
             disabled={!status.isLoaded}
+            accessibilityLabel={!status.isLoaded ? "Loading" : playing ? "Pause" : "Play"}
           />
           <IconButton icon="play-skip-back" onPress={restart} accent={colors.accent} accessibilityLabel="Restart" />
           <IconButton
@@ -713,7 +713,8 @@ const styles = StyleSheet.create({
   controls: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing[3],
+    justifyContent: "space-between",
+    gap: spacing[2],
     paddingVertical: spacing[3],
     paddingHorizontal: spacing[3],
     borderRadius: radius.lg,
@@ -724,9 +725,9 @@ const styles = StyleSheet.create({
   },
   clock: {
     color: ink.textMid,
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: monoFont,
-    width: 74,
+    width: 56,
     fontVariant: ["tabular-nums"],
   },
 
