@@ -25,10 +25,14 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 // needed; EXPO_PUBLIC_API_URL still overrides if set.
 function deriveApiBaseUrl(): string | null {
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
-  const host = Constants.expoConfig?.hostUri; // "abc.exp.direct" | "192.168.1.5:8081"
+  const host = Constants.expoConfig?.hostUri; // "abc.exp.direct" | "app.replit.app/ios" | "192.168.1.5:8081"
   if (host) {
-    const isHttps = host.includes(".exp.direct") || host.includes(".replit.dev");
-    return isHttps ? `https://${host.split(":")[0]}` : `http://${host}`;
+    const bare = host.split(":")[0].split("/")[0]; // strip port and any /platform path
+    const isHttps =
+      bare.endsWith(".exp.direct") ||
+      bare.endsWith(".replit.dev") ||
+      bare.endsWith(".replit.app");
+    return isHttps ? `https://${bare}` : `http://${host}`;
   }
   return null;
 }

@@ -1,6 +1,6 @@
 kind = "mobile"
 previewPath = "/"
-title = "Musication"
+title = "Synesthesia"
 version = "1.0.0"
 id = "artifacts/musication"
 router = "expo-domain"
@@ -16,11 +16,11 @@ paths = [ "/" ]
 localPort = 18676
 
 [services.development]
-run = "pnpm --filter @workspace/musication run dev"
+run = "pnpm --filter @workspace/synesthesia run dev"
 
 [services.production]
-build = [ "pnpm", "--filter", "@workspace/musication", "run", "build" ]
-run = [ "pnpm", "--filter", "@workspace/musication", "run", "serve" ]
+build = [ "pnpm", "--filter", "@workspace/synesthesia", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/synesthesia", "run", "serve" ]
 
 [services.env]
 PORT = "18676"
