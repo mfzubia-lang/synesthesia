@@ -39,9 +39,9 @@ chosen to feel distinct under each layer:
 
 | Song | Artist | Feel | Lyrics |
 |---|---|---|---|
-| She Dreams In Blue | Josh Woodward (CC BY) | dreamy, mellow (~91 BPM) | word-by-word (RichSync) |
-| Coffee | Josh Woodward (CC BY) | warm, upbeat (~98 BPM) | word-by-word (RichSync) |
-| Gravity | Josh Woodward (CC BY) | bright, driving (~157 BPM) | word-by-word (RichSync) |
+| She Dreams In Blue | Josh Woodward (CC BY) | melancholic, tender (90 BPM) | word-by-word (RichSync) |
+| Coffee | Josh Woodward (CC BY) | warm, upbeat (97 BPM) | word-by-word (RichSync) |
+| Gravity | Josh Woodward (CC BY) | wistful, reflective (146 BPM) | word-by-word (RichSync) |
 
 ▶️ **Demo video:** _(link — see [`artifacts/synesthesia/PITCH.md`](artifacts/synesthesia/PITCH.md) for the 90s script)_
 

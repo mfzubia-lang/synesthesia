@@ -51,19 +51,20 @@ import {
 // Cyanite audio analysis (our derived style data, precomputed offline). `audio` is
 // the bundled MP3 driving real playback; the lyrics clock follows currentTime.
 // All three have word-level RichSync on Musixmatch, so the word-by-word highlight
-// (and word-mode haptics) are real, not estimated. BPMs are tempo-estimated from
-// the audio; beatOffset is the measured leading silence — both are fine-tunable
-// live via the Settings ▸ Sync · advanced panel.
+// (and word-mode haptics) are real, not estimated. mood/valence/arousal/bpm are
+// Cyanite AudioAnalysisV7 of the exact bundled recordings (see scripts/gen-tracks.mjs),
+// and SONG_SEGMENTS carries the per-segment color timeline. beatOffset is the
+// measured leading silence; both offsets are tunable live via Settings ▸ Sync.
 const SONGS = [
   {
     title: "She Dreams In Blue",
     artist: "Josh Woodward",
     label: "She Dreams",
     audio: require("../assets/audio/she-dreams-in-blue.mp3"),
-    mood: { chilled: 0.7, romantic: 0.62, sad: 0.34, calm: 0.3 } as MoodScores,
-    valence: 0.42,
-    arousal: -0.15,
-    bpm: 91,
+    mood: { sad: 0.798, romantic: 0.587, chilled: 0.506, calm: 0.428, ethereal: 0.113 } as MoodScores,
+    valence: -0.723,
+    arousal: -0.407,
+    bpm: 90,
     beatOffset: 0.21,
     lyricOffset: 0, // seconds; +advance lyrics earlier if they highlight late
   },
@@ -72,10 +73,10 @@ const SONGS = [
     artist: "Josh Woodward",
     label: "Coffee",
     audio: require("../assets/audio/coffee.mp3"),
-    mood: { happy: 0.72, uplifting: 0.46, energetic: 0.32, chilled: 0.2 } as MoodScores,
-    valence: 0.66,
-    arousal: 0.2,
-    bpm: 98,
+    mood: { happy: 0.84, chilled: 0.555, uplifting: 0.278, romantic: 0.277, energetic: 0.168, sad: 0.166 } as MoodScores,
+    valence: 0.681,
+    arousal: 0.145,
+    bpm: 97,
     beatOffset: 0.1,
     lyricOffset: 0,
   },
@@ -84,10 +85,10 @@ const SONGS = [
     artist: "Josh Woodward",
     label: "Gravity",
     audio: require("../assets/audio/gravity.mp3"),
-    mood: { happy: 0.55, energetic: 0.48, uplifting: 0.34, chilled: 0.26 } as MoodScores,
-    valence: 0.44,
-    arousal: 0.26,
-    bpm: 157,
+    mood: { sad: 0.627, romantic: 0.54, chilled: 0.39, calm: 0.254, uplifting: 0.184, happy: 0.152 } as MoodScores,
+    valence: -0.225,
+    arousal: -0.126,
+    bpm: 146,
     beatOffset: 0.24,
     lyricOffset: 0,
   },
