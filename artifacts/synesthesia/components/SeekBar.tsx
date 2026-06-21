@@ -25,6 +25,7 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 export function SeekBar({ progress, accent, onScrub, onSeek, disabled = false }: Props) {
   const widthRef = useRef(1);
+  const lastFracRef = useRef(0);
   const [drag, setDrag] = useState<number | null>(null);
   const shown = drag ?? clamp01(progress);
 
@@ -32,18 +33,21 @@ export function SeekBar({ progress, accent, onScrub, onSeek, disabled = false }:
 
   const begin = (x: number) => {
     const f = fracFromX(x);
+    lastFracRef.current = f;
     setDrag(f);
     onScrub?.(f);
   };
   const move = (x: number) => {
     const f = fracFromX(x);
+    lastFracRef.current = f;
     setDrag(f);
     onScrub?.(f);
   };
-  const end = (x: number) => {
-    const f = fracFromX(x);
+  // Commit using the last fraction tracked during the drag — onEnd's own
+  // coordinate can be stale/0 on some platforms, which sent the seek to the start.
+  const end = () => {
     setDrag(null);
-    onSeek(f);
+    onSeek(lastFracRef.current);
   };
 
   // minDistance(0) so a plain tap also activates (tap-to-jump), not just a drag.
@@ -52,7 +56,7 @@ export function SeekBar({ progress, accent, onScrub, onSeek, disabled = false }:
     .minDistance(0)
     .onBegin((e) => runOnJS(begin)(e.x))
     .onUpdate((e) => runOnJS(move)(e.x))
-    .onEnd((e) => runOnJS(end)(e.x))
+    .onEnd(() => runOnJS(end)())
     .onFinalize(() => runOnJS(setDrag)(null));
 
   return (

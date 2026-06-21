@@ -224,6 +224,8 @@ export default function Index() {
   // fighting the drag.
   const seekingRef = useRef(false);
   const lastSeekRef = useRef(0);
+  const seekTargetRef = useRef<number | null>(null);
+  const guardUntilRef = useRef(0);
 
   // Visible-beat driver: animated 0 -> peak -> 0 on each beat (downbeat = bigger
   // peak). The galactic core reads this and flares. Written by the beat loop.
@@ -241,7 +243,19 @@ export default function Index() {
   useEffect(() => {
     if (!playing) return;
     const id = setInterval(() => {
-      if (!seekingRef.current) setElapsed(player.currentTime);
+      const ct = player.currentTime;
+      if (seekingRef.current) {
+        const tgt = seekTargetRef.current;
+        // Hold the seeked position until the audio actually reaches it (so the
+        // thumb doesn't snap back), with a safety timeout.
+        if (tgt == null || Math.abs(ct - tgt) < 0.4 || Date.now() > guardUntilRef.current) {
+          seekingRef.current = false;
+          seekTargetRef.current = null;
+          setElapsed(ct);
+        }
+      } else {
+        setElapsed(ct);
+      }
     }, TICK_MS);
     return () => clearInterval(id);
   }, [playing, player]);
@@ -439,11 +453,13 @@ export default function Index() {
   // the thumb back to the old position mid-drag.
   function scrubPreview(frac: number) {
     if (totalDuration <= 0) return;
-    seekingRef.current = true;
     const target = frac * totalDuration;
+    seekingRef.current = true;
+    seekTargetRef.current = target;
+    guardUntilRef.current = Date.now() + 2000;
     setElapsed(target);
     const now = Date.now();
-    if (now - lastSeekRef.current > 80) {
+    if (now - lastSeekRef.current > 90) {
       lastSeekRef.current = now;
       player.seekTo(target);
     }
@@ -455,15 +471,14 @@ export default function Index() {
       return;
     }
     const target = frac * totalDuration;
-    player.seekTo(target);
+    seekingRef.current = true;
+    seekTargetRef.current = target;
+    guardUntilRef.current = Date.now() + 2000;
     setElapsed(target);
+    player.seekTo(target);
     lastHapticRef.current = -1;
     lastBeatRef.current = -1;
     pulse.value = withTiming(0, { duration: 120 });
-    // let the player clock catch up to the seek before the mirror takes over
-    setTimeout(() => {
-      seekingRef.current = false;
-    }, 250);
   }
 
   const fmtTime = (s: number) => {
