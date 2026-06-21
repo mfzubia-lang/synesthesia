@@ -345,7 +345,7 @@ export default function Index() {
       <GalaxyBackground gradient={gradient} accent={colors.accent} pulse={pulse} downbeat={downbeat} />
 
       <View style={[styles.container, { paddingTop: insets.top + spacing[2] }]}>
-        <Text style={styles.appTitle}>Musication</Text>
+        <Text style={styles.appTitle}>Synesthesia</Text>
 
         {/* Song selector */}
         <View style={styles.songRow}>

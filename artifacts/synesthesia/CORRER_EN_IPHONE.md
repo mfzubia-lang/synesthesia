@@ -1,6 +1,6 @@
-# Cómo correr Musication en el iPhone (vía Expo Go) — runbook que funcionó
+# Cómo correr Synesthesia en el iPhone (vía Expo Go) — runbook que funcionó
 
-Contexto: proyecto Expo SDK 54 en `artifacts/musication`, dentro de un Replit (pnpm workspace).
+Contexto: proyecto Expo SDK 54 en `artifacts/synesthesia`, dentro de un Replit (pnpm workspace).
 El iPhone NO está en la misma red que Replit, así que hace falta un túnel público.
 
 ## Qué NO funcionó (y por qué) — para no perder tiempo de nuevo
@@ -24,7 +24,7 @@ Necesitás un **authtoken gratuito** de ngrok: https://dashboard.ngrok.com/get-s
 
 ### Paso 0 — Ubicarse en el proyecto
 ```bash
-cd /home/runner/workspace/artifacts/musication
+cd /home/runner/workspace/artifacts/synesthesia
 ```
 
 ### Paso 1 — Descargar el agente ngrok v3 (una vez por sesión; Replit lo borra al reiniciar)
@@ -58,7 +58,7 @@ Esto imprime algo como: `https://subperitoneal-amara-procrastinatively.ngrok-fre
 Reemplazá `NG=...` por el HOST que te dio el paso 4 (sin `https://`).
 **Importante:** usar `nohup ... &` para que NO se muera el proceso.
 ```bash
-cd /home/runner/workspace/artifacts/musication
+cd /home/runner/workspace/artifacts/synesthesia
 NG="subperitoneal-amara-procrastinatively.ngrok-free.dev"   # <-- cambiar por el tuyo
 CI=1 \
 EXPO_PACKAGER_PROXY_URL="https://$NG" \

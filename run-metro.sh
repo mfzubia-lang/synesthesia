@@ -4,7 +4,7 @@
 set -u
 NG="${NGROK_HOST:?set NGROK_HOST (e.g. xxxx.ngrok-free.dev)}"
 PORT="${METRO_PORT:-18676}"
-cd /home/runner/workspace/artifacts/musication
+cd /home/runner/workspace/artifacts/synesthesia
 echo "$(date -u +%FT%TZ) run-metro arrancado host=$NG port=$PORT" >> /tmp/expo.log
 while true; do
   CI=1 \

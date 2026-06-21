@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Musication",
-    "slug": "musication",
+    "name": "Synesthesia",
+    "slug": "synesthesia",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "musication",
+    "scheme": "synesthesia",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "splash": {

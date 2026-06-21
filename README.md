@@ -1,23 +1,23 @@
-# 🎵🤚 Musication
+# 🎵🤚 Synesthesia
 
 **Feel and see the music — built for the Deaf and hard-of-hearing.**
 
-![Musication cover](artifacts/musication/assets/images/cover.png)
+![Synesthesia cover](artifacts/synesthesia/assets/images/cover.png)
 
-Musication takes a song and renders it across three senses at once, locked to the
+Synesthesia takes a song and renders it across three senses at once, locked to the
 audio clock: **word-by-word lyrics**, a **color** that breathes with the song's
 mood, and **haptics** that pulse on the beat. Music you don't have to hear to feel.
 
 > Musicathon 2026 submission.
 
 - 🌐 **Live demo:** _(deploy URL — Replit autoscale, see "Run it")_
-- 🎬 **Demo video:** _(link — script in [`artifacts/musication/PITCH.md`](artifacts/musication/PITCH.md))_
+- 🎬 **Demo video:** _(link — script in [`artifacts/synesthesia/PITCH.md`](artifacts/synesthesia/PITCH.md))_
 
 ---
 
 ## The idea
 
-For someone who can't hear, a song is silence. Musication translates the parts of
+For someone who can't hear, a song is silence. Synesthesia translates the parts of
 music that *aren't* the sound — its words, its emotion, its rhythm — into senses
 that don't depend on hearing:
 
@@ -43,7 +43,7 @@ chosen to feel distinct under each layer:
 | Already There | Josh Woodward (CC BY) | reflective, mellow (132 BPM) | cool blue |
 | Swansong | Josh Woodward (CC BY) | bright, driving (170 BPM) | warm, lively |
 
-▶️ **Demo video:** _(link — see [`artifacts/musication/PITCH.md`](artifacts/musication/PITCH.md) for the 90s script)_
+▶️ **Demo video:** _(link — see [`artifacts/synesthesia/PITCH.md`](artifacts/synesthesia/PITCH.md) for the 90s script)_
 
 ---
 
@@ -73,7 +73,7 @@ Full asset licensing (CC BY 4.0 music, API content terms) is in [`CREDITS.md`](C
 
 ```
         ┌──────────────────────────────────────────┐
- User ─▶│  Musication app (Expo / React Native)      │
+ User ─▶│  Synesthesia app (Expo / React Native)      │
         └───────────────┬──────────────────────────┘
                         │ Play a song from the library
      ┌──────────────────┼───────────────────────────┐
@@ -91,7 +91,7 @@ Full asset licensing (CC BY 4.0 music, API content terms) is in [`CREDITS.md`](C
  on beat   lyric highlight  evolving with mood
 ```
 
-- **App:** `artifacts/musication/` — Expo SDK 54, React Native, `expo-router`,
+- **App:** `artifacts/synesthesia/` — Expo SDK 54, React Native, `expo-router`,
   `expo-audio`, `react-native-reanimated`. One screen: `app/index.tsx`.
 - **API server:** `artifacts/api-server/` — Express 5; real endpoint
   `GET /api/lyrics` (proxies Musixmatch so the key never ships in the client).
@@ -109,11 +109,11 @@ pnpm install
 # API server (serves /api/lyrics)
 pnpm --filter @workspace/api-server run dev
 # Expo dev server
-pnpm --filter musication exec expo start
+pnpm --filter @workspace/synesthesia exec expo start
 ```
 
 Then open the project in **Expo Go** (scan the QR). Full iPhone runbook (tunnel +
-proxy topology) is in [`artifacts/musication/CORRER_EN_IPHONE.md`](artifacts/musication/CORRER_EN_IPHONE.md).
+proxy topology) is in [`artifacts/synesthesia/CORRER_EN_IPHONE.md`](artifacts/synesthesia/CORRER_EN_IPHONE.md).
 
 **In the app:** pick a song → ▶ Play. Toggle haptics with 🥁/✍️/🔇. The ⚙️ button
 opens a live sync-calibration panel (developer tuning).

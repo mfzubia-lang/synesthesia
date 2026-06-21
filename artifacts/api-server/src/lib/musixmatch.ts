@@ -66,7 +66,7 @@ async function call(
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const res = await fetch(url, {
-      headers: { "User-Agent": "musication/1.0" },
+      headers: { "User-Agent": "synesthesia/1.0" },
       signal: controller.signal,
     });
     const json: any = await res.json();

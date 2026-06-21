@@ -37,7 +37,7 @@ async function call(endpoint, params) {
   url.searchParams.set("apikey", API_KEY);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
   try {
-    const res = await fetch(url, { headers: { "User-Agent": "musication-probe/1.0" } });
+    const res = await fetch(url, { headers: { "User-Agent": "synesthesia-probe/1.0" } });
     const json = await res.json();
     return json?.message ?? {};
   } catch (e) {

@@ -1,6 +1,6 @@
 # Credits & Licenses
 
-Musication is a Musicathon 2026 submission. This file documents the licensing of
+Synesthesia is a Musicathon 2026 submission. This file documents the licensing of
 every third-party asset bundled or shown in the project, as required by the
 Contest Rules (IP warranty) and by each asset's own license terms.
 

@@ -3,8 +3,8 @@ modules = ["nodejs-24"]
 [deployment]
 router = "application"
 deploymentTarget = "autoscale"
-build = "pnpm install && pnpm --filter @workspace/musication exec expo export --platform web && pnpm --filter @workspace/api-server run build"
-run = "WEB_DIST_DIR=$PWD/artifacts/musication/dist node --enable-source-maps artifacts/api-server/dist/index.mjs"
+build = "pnpm install && pnpm --filter @workspace/synesthesia exec expo export --platform web && pnpm --filter @workspace/api-server run build"
+run = "WEB_DIST_DIR=$PWD/artifacts/synesthesia/dist node --enable-source-maps artifacts/api-server/dist/index.mjs"
 
 [deployment.postBuild]
 args = ["pnpm", "store", "prune"]
@@ -32,6 +32,10 @@ externalPort = 5000
 [[ports]]
 localPort = 7300
 externalPort = 6800
+
+[[ports]]
+localPort = 7301
+externalPort = 8000
 
 [[ports]]
 localPort = 7799
