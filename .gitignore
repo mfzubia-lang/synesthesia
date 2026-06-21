@@ -2,6 +2,8 @@
 
 # compiled output
 dist
+# Exception: the Expo web build is tracked so Replit can serve it without a build step
+!artifacts/synesthesia/dist/
 tmp
 out-tsc
 *.tsbuildinfo

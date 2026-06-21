@@ -5,7 +5,7 @@ node_modules/
 
 # Expo
 .expo/
-dist/
+# dist/ — tracked so the Replit deployment can serve the web build without rebuilding
 web-build/
 expo-env.d.ts
 
