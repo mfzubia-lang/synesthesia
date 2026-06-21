@@ -219,6 +219,11 @@ export default function Index() {
   // Track the last word/line and beat we fired a haptic for, to avoid repeats.
   const lastHapticRef = useRef(-1);
   const lastBeatRef = useRef(-1);
+  // While the user is dragging the seek bar, we drive `elapsed` ourselves and
+  // throttle the live audio seeks; the guard stops the player-clock mirror from
+  // fighting the drag.
+  const seekingRef = useRef(false);
+  const lastSeekRef = useRef(0);
 
   // Visible-beat driver: animated 0 -> peak -> 0 on each beat (downbeat = bigger
   // peak). The galactic core reads this and flares. Written by the beat loop.
@@ -235,7 +240,9 @@ export default function Index() {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     if (!playing) return;
-    const id = setInterval(() => setElapsed(player.currentTime), TICK_MS);
+    const id = setInterval(() => {
+      if (!seekingRef.current) setElapsed(player.currentTime);
+    }, TICK_MS);
     return () => clearInterval(id);
   }, [playing, player]);
 
@@ -427,20 +434,36 @@ export default function Index() {
   const totalDuration = status.duration ?? 0;
   const progress = totalDuration > 0 ? elapsed / totalDuration : 0;
 
-  // Live preview while dragging the seek bar: move the lyric clock so the words
-  // and color follow the thumb. The actual audio seek happens on release.
+  // While dragging: move the lyric clock + the audio in real time (throttled so
+  // we don't spam seekTo). The guard keeps the player-clock mirror from snapping
+  // the thumb back to the old position mid-drag.
   function scrubPreview(frac: number) {
-    if (totalDuration > 0) setElapsed(frac * totalDuration);
-  }
-  // Commit the seek: jump the audio and re-arm the beat/haptic trackers.
-  function seekToFraction(frac: number) {
     if (totalDuration <= 0) return;
+    seekingRef.current = true;
+    const target = frac * totalDuration;
+    setElapsed(target);
+    const now = Date.now();
+    if (now - lastSeekRef.current > 80) {
+      lastSeekRef.current = now;
+      player.seekTo(target);
+    }
+  }
+  // On release: commit the final position and re-arm the beat/haptic trackers.
+  function seekToFraction(frac: number) {
+    if (totalDuration <= 0) {
+      seekingRef.current = false;
+      return;
+    }
     const target = frac * totalDuration;
     player.seekTo(target);
     setElapsed(target);
     lastHapticRef.current = -1;
     lastBeatRef.current = -1;
     pulse.value = withTiming(0, { duration: 120 });
+    // let the player clock catch up to the seek before the mirror takes over
+    setTimeout(() => {
+      seekingRef.current = false;
+    }, 250);
   }
 
   const fmtTime = (s: number) => {
