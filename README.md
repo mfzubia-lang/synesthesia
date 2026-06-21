@@ -2,11 +2,16 @@
 
 **Feel and see the music — built for the Deaf and hard-of-hearing.**
 
+![Musication cover](artifacts/musication/assets/images/cover.png)
+
 Musication takes a song and renders it across three senses at once, locked to the
 audio clock: **word-by-word lyrics**, a **color** that breathes with the song's
 mood, and **haptics** that pulse on the beat. Music you don't have to hear to feel.
 
 > Musicathon 2026 submission.
+
+- 🌐 **Live demo:** _(deploy URL — Replit autoscale, see "Run it")_
+- 🎬 **Demo video:** _(link — script in [`artifacts/musication/PITCH.md`](artifacts/musication/PITCH.md))_
 
 ---
 
