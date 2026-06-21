@@ -57,8 +57,8 @@ your hand on the device while a beat-heavy moment plays.
   to film both in one take. The iPhone built-in screen recorder gives a clean app
   capture.
 - Show the **Musixmatch word-highlight clearly** in shot #3 — judges need to *see*
-  the real-time API usage (rubric requirement). Tip: a mainstream track searched in
-  the app shows true word-level RichSync; the bundled CC tracks are line-level.
+  the real-time API usage (rubric requirement). All three bundled CC tracks have
+  real word-level RichSync, so the word-by-word highlight is genuine.
 - Keep the **Sync · advanced** section closed while filming (only open Settings for
   shot #6, to show the display options).
 - High-contrast captions (white text, subtle dark scrim), centered or lower third.

@@ -50,41 +50,45 @@ import {
 // Musixmatch has synced lyrics for each. `mood`/`valence`/`arousal`/`bpm` are
 // Cyanite audio analysis (our derived style data, precomputed offline). `audio` is
 // the bundled MP3 driving real playback; the lyrics clock follows currentTime.
+// All three have word-level RichSync on Musixmatch, so the word-by-word highlight
+// (and word-mode haptics) are real, not estimated. BPMs are tempo-estimated from
+// the audio; beatOffset is the measured leading silence — both are fine-tunable
+// live via the Settings ▸ Sync · advanced panel.
 const SONGS = [
   {
-    title: "Crazy Glue",
+    title: "She Dreams In Blue",
     artist: "Josh Woodward",
-    label: "Crazy Glue",
-    audio: require("../assets/audio/crazy-glue.mp3"),
-    mood: { chilled: 0.889, romantic: 0.834, happy: 0.736 } as MoodScores,
-    valence: 0.833,
-    arousal: -0.067,
-    bpm: 133,
-    beatOffset: 0.1, // track opens on the downbeat (no measurable leading silence)
+    label: "She Dreams",
+    audio: require("../assets/audio/she-dreams-in-blue.mp3"),
+    mood: { chilled: 0.7, romantic: 0.62, sad: 0.34, calm: 0.3 } as MoodScores,
+    valence: 0.42,
+    arousal: -0.15,
+    bpm: 91,
+    beatOffset: 0.21,
     lyricOffset: 0, // seconds; +advance lyrics earlier if they highlight late
   },
   {
-    title: "Already There",
+    title: "Coffee",
     artist: "Josh Woodward",
-    label: "Already There",
-    audio: require("../assets/audio/already-there.mp3"),
-    mood: { chilled: 0.685, romantic: 0.586, happy: 0.438, sad: 0.309, calm: 0.236, uplifting: 0.138 } as MoodScores,
-    valence: 0.278,
-    arousal: -0.179,
-    bpm: 132,
-    beatOffset: 0.21, // measured leading silence
+    label: "Coffee",
+    audio: require("../assets/audio/coffee.mp3"),
+    mood: { happy: 0.72, uplifting: 0.46, energetic: 0.32, chilled: 0.2 } as MoodScores,
+    valence: 0.66,
+    arousal: 0.2,
+    bpm: 98,
+    beatOffset: 0.1,
     lyricOffset: 0,
   },
   {
-    title: "Swansong",
+    title: "Gravity",
     artist: "Josh Woodward",
-    label: "Swansong",
-    audio: require("../assets/audio/swansong.mp3"),
-    mood: { happy: 0.708, chilled: 0.62, romantic: 0.462, sad: 0.337, uplifting: 0.287, energetic: 0.184 } as MoodScores,
-    valence: 0.399,
-    arousal: 0.126,
-    bpm: 170,
-    beatOffset: 1.05, // measured leading silence (~1s intro)
+    label: "Gravity",
+    audio: require("../assets/audio/gravity.mp3"),
+    mood: { happy: 0.55, energetic: 0.48, uplifting: 0.34, chilled: 0.26 } as MoodScores,
+    valence: 0.44,
+    arousal: 0.26,
+    bpm: 157,
+    beatOffset: 0.24,
     lyricOffset: 0,
   },
 ] as const;

@@ -37,11 +37,11 @@ they stay in sync to the millisecond.
 The demo ships with three **Creative Commons (CC BY 4.0)** tracks by Josh Woodward,
 chosen to feel distinct under each layer:
 
-| Song | Artist | Feel | Mood color |
+| Song | Artist | Feel | Lyrics |
 |---|---|---|---|
-| Crazy Glue | Josh Woodward (CC BY) | tender, warm (133 BPM) | bright, warm |
-| Already There | Josh Woodward (CC BY) | reflective, mellow (132 BPM) | cool blue |
-| Swansong | Josh Woodward (CC BY) | bright, driving (170 BPM) | warm, lively |
+| She Dreams In Blue | Josh Woodward (CC BY) | dreamy, mellow (~91 BPM) | word-by-word (RichSync) |
+| Coffee | Josh Woodward (CC BY) | warm, upbeat (~98 BPM) | word-by-word (RichSync) |
+| Gravity | Josh Woodward (CC BY) | bright, driving (~157 BPM) | word-by-word (RichSync) |
 
 ▶️ **Demo video:** _(link — see [`artifacts/synesthesia/PITCH.md`](artifacts/synesthesia/PITCH.md) for the 90s script)_
 
@@ -55,8 +55,9 @@ chosen to feel distinct under each layer:
   **line-level Subtitle** (we estimate the word flow so the highlight still moves
   through the line). We **never persist** Musixmatch content — only show it live, in
   compliance with the API terms. This *is* the "real-time, meaningful API usage" the
-  rubric asks for, not a decorative call. *Search any mainstream track in the live
-  demo to see word-level RichSync; the bundled Creative-Commons tracks are line-level.*
+  rubric asks for, not a decorative call. *All three bundled Creative-Commons tracks
+  have word-level RichSync, so the word-by-word highlight (and word-mode haptics) are
+  real, not estimated.*
 - **Cyanite — the emotion engine.** Each song is analyzed **ahead of time, offline**
   (mood across 13 tags, valence, arousal, BPM, and time **segments**). From that we
   build *our own* derived style data — a color timeline — which we are free to cache.

@@ -15,9 +15,9 @@ attribution**. Source and downloads: <https://www.joshwoodward.com/>
 
 | Track | Author | License | Source |
 |---|---|---|---|
-| Crazy Glue | Josh Woodward | CC BY 4.0 | https://www.joshwoodward.com/song/CrazyGlue |
-| Already There | Josh Woodward | CC BY 4.0 | https://www.joshwoodward.com/song/AlreadyThere |
-| Swansong | Josh Woodward | CC BY 4.0 | https://www.joshwoodward.com/song/Swansong |
+| She Dreams In Blue | Josh Woodward | CC BY 4.0 | https://www.joshwoodward.com/song/SheDreamsInBlue |
+| Coffee | Josh Woodward | CC BY 4.0 | https://www.joshwoodward.com/song/Coffee |
+| Gravity | Josh Woodward | CC BY 4.0 | https://www.joshwoodward.com/song/Gravity |
 
 > Bundled MP3s are the same studio recordings Musixmatch has synced lyrics for
 > (durations match to the second), so the lyric timings line up.
